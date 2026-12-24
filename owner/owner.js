@@ -23,12 +23,20 @@ $("purchase-release").innerHTML='<option value="">Choose a published JAR…</opt
 $("purchase-release").disabled=publishedReleases.length===0;
 $("purchase-submit").disabled=publishedReleases.length===0;
 $("licenses").innerHTML=d.licenses.length?d.licenses.map(x=>{
- const ips=(x.ips||[]).map(row=>row.ip).join("<br>")||"Not registered yet";
  const expires=x.expires_at?new Date(x.expires_at).toLocaleString():"Never";
  const payment=(Number(x.purchase_amount_cents||0)/100).toLocaleString(undefined,{style:"currency",currency:x.currency||"USD"});
- const actions='<div class="action-row"><button class="button button-secondary" data-edit="'+esc(x.id)+'">Edit details</button><button class="button button-secondary" data-ip="'+esc(x.id)+'">Edit IPs</button>'+(x.status==="active"?'<button class="button button-danger" data-revoke="'+esc(x.id)+'">Disable</button>':'<span class="muted">Disabled</span>')+'</div>';
- return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div><small>'+esc(x.release_version||"—")+' · '+esc(x.purchase_email_status||"not_sent")+'</small></td><td><code>'+esc(x.key_prefix)+'…</code></td><td>'+esc(payment)+'</td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(x.status==="active"?"is-active":"is-disabled")+'">'+esc(x.status)+'</span></td><td>'+esc(expires)+'</td><td>'+actions+'</td></tr>';
-}).join(""):'<tr><td colspan="7">No licenses yet.</td></tr>';
+ const actions='<button class="button button-secondary" data-edit="'+esc(x.id)+'" data-current-name="'+esc(x.customer_name||"")+'" data-current-paid="'+esc(x.purchase_amount_cents||0)+'" data-current-expiry="'+esc(x.expires_at||"")+'">Edit details</button>';
+ const key='<span class="key-preview"><code>'+esc(x.key_prefix)+'…</code> <button class="text-button" data-key="'+esc(x.id)+'">Reveal</button></span>';
+ return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div><small>'+esc(x.release_version||"—")+' · '+esc(x.purchase_email_status||"not_sent")+'</small></td><td>'+key+'</td><td>'+esc(payment)+'</td><td><span class="status-text '+(x.status==="active"?"is-active":"is-disabled")+'">'+esc(x.status)+'</span></td><td>'+esc(expires)+'</td><td>'+actions+'</td></tr>';
+}).join(""):'<tr><td colspan="6">No licenses yet.</td></tr>';
+
+$("license-ips").innerHTML=d.licenses.length?d.licenses.map(x=>{
+ const ips=(x.ips||[]).map(row=>row.ip).join("<br>")||'<span class="muted">No IP registered yet</span>';
+ const disabled=x.status!=="active";
+ const toggle='<button class="button '+(disabled?'button-secondary':'button-danger')+'" data-toggle-access="'+esc(x.id)+'" data-next-status="'+(disabled?'active':'revoked')+'">'+(disabled?'Re-enable JAR':'Disable JAR')+'</button>';
+ const controls='<div class="action-row"><button class="button button-secondary" data-ip="'+esc(x.id)+'">Change IPs</button>'+toggle+'</div>';
+ return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td><code>'+esc(x.key_prefix)+'…</code></td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(disabled?'is-disabled':'is-active')+'">'+(disabled?'Disabled':'Enabled')+'</span></td><td>'+controls+'</td></tr>';
+}).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
 $("releases").innerHTML=d.releases.length?d.releases.map(x=>`<div class="release-item"><div class="release-row"><div><strong>${esc(x.version)}</strong> · MC ${esc(x.minecraft_version)} · ${esc(x.channel)} · ${x.published?"Published":"Draft"}<div class="muted">${esc(x.file_name||"JAR file")}</div></div><button type="button" class="button button-secondary" data-delete-release="${esc(x.id)}" data-version="${esc(x.version)}">Delete JAR</button></div></div>`).join(""):"No releases yet.";
 }catch(e){if(e.message.includes("not authorized")){show("claim",true);$("user-id").textContent=s.user.id;}else error("app-error",e);}}
 $("discord-login").onclick=async()=>{const {error:e}=await supabase.auth.signInWithOAuth({provider:"discord",options:{redirectTo:"https://hongs4447mc.github.io/universal-fabric-website/owner/"}});if(e)error("login-error",e);};
@@ -51,7 +59,6 @@ $("create-license").onsubmit=async e=>{
    action:"create-license",
    customer_email:customerEmail,
    release_version:releaseVersion,
-   payment_confirmed:true,
    notes:f.get("notes")||null
   });
   $("key-value").textContent=d.key;
@@ -65,26 +72,51 @@ $("create-license").onsubmit=async e=>{
  }
 };
 $("licenses").onclick=async e=>{
- const revoke=e.target.dataset.revoke,ip=e.target.dataset.ip,edit=e.target.dataset.edit;
+ const button=e.target.closest("button");
+ if(!button)return;
+ const {edit,key,hideKey}=button.dataset;
  try{
-  if(revoke){if(!confirm("Disable this license now? The JAR will reject future authorization checks for it."))return;await api("POST",{action:"revoke-license",id:revoke});}
+  if(hideKey){await render();return;}
+  if(key){
+   const result=await api("POST",{action:"get-license-key",id:key});
+   button.parentElement.innerHTML='<code class="revealed-key">'+esc(result.key)+'</code> <button class="text-button" data-hide-key="'+esc(key)+'">Hide</button>';
+   return;
+  }
+  if(edit){
+   const name=prompt("Customer name:",button.dataset.currentName||"");if(name===null)return;
+   const defaultPaid=(Number(button.dataset.currentPaid||0)/100).toFixed(2);
+   const amountText=prompt("Amount paid in USD (example: 14.99):",defaultPaid);if(amountText===null)return;
+   const amount=Number(amountText);if(!Number.isFinite(amount)||amount<0)throw Error("Enter a valid amount in USD.");
+   const oldExpiry=button.dataset.currentExpiry||"";
+   const expiryText=prompt("Expiration (YYYY-MM-DD), or leave blank for never:",oldExpiry?oldExpiry.slice(0,10):"");if(expiryText===null)return;
+   const expiresAt=expiryText?new Date(expiryText+"T23:59:59").toISOString():null;
+   await api("POST",{action:"update-license-details",id:edit,customer_name:name,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
+  }
+  await render();
+ }catch(x){error("app-error",x);}
+};
+
+$("license-ips").onclick=async e=>{
+ const button=e.target.closest("button");
+ if(!button)return;
+ const {ip,toggleAccess,hideKey}=button.dataset;
+ try{
+  if(hideKey){await render();return;}
   if(ip){
-   const current=e.target.closest("tr").querySelector(".ip-cell").innerText.replace("Not registered yet","");
-   const value=prompt("Enter every allowed public IP address, one per line. This replaces the current IP list. Each IP can belong to only one license. Changes are limited to once every 48 hours.",current);
+   const row=button.closest("tr");
+   const current=row.querySelector(".ip-cell").innerText.replace("No IP registered yet","");
+   const value=prompt("Enter all allowed public IPv4/IPv6 addresses, one per line. This replaces the current list. Each IP can belong to only one license. Changes are limited to once every 48 hours.",current);
    if(value===null)return;
    const ips=value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
    if(!ips.length)throw Error("Enter at least one IP address. To remove access, disable the license.");
    if(ips.some(x=>!isIpAddress(x)))throw Error("Every entry must be a numeric IPv4 or IPv6 address, with no hostname or port.");
    await api("POST",{action:"set-license-ips",id:ip,ips});
   }
-  if(edit){
-   const row=e.target.closest("tr"),currentName=row.children[0].querySelector("strong").textContent;
-   const name=prompt("Customer name:",currentName==="Name not set"?"":currentName);if(name===null)return;
-   const amountText=prompt("Amount paid in USD (example: 14.99):","0.00");if(amountText===null)return;
-   const amount=Number(amountText);if(!Number.isFinite(amount)||amount<0)throw Error("Enter a valid amount in USD.");
-   const expiryText=prompt("Expiration (YYYY-MM-DD), or leave blank for never:","");if(expiryText===null)return;
-   const expiresAt=expiryText?new Date(expiryText+"T23:59:59").toISOString():null;
-   await api("POST",{action:"update-license-details",id:edit,customer_name:name,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
+  if(toggleAccess){
+   const status=button.dataset.nextStatus;
+   if(status==="revoked"&&!confirm("Disable this license? The JAR will reject it on the next live authorization check."))return;
+   if(status==="active"&&!confirm("Re-enable this license? Its IP allowlist will stay the same."))return;
+   await api("POST",{action:"set-license-status",id:toggleAccess,status});
   }
   await render();
  }catch(x){error("app-error",x);}
