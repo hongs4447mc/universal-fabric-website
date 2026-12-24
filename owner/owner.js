@@ -8,6 +8,14 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let session=null;
 async function api(method="GET",body){const {data:{session:s}}=await supabase.auth.getSession();if(!s)throw Error("Please sign in again.");const res=await fetch(SUPABASE_URL+"/functions/v1/uf-owner",{method,headers:{Authorization:"Bearer "+s.access_token,apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await res.json();if(!res.ok)throw Error(data.error||"Request failed");return data;}
 function error(id,e){$(id).textContent=e?.message||String(e);}
+function isIpAddress(value){
+ const candidate=String(value||"").trim();
+ if(!candidate||candidate.length>45||/[\\s/%,]/.test(candidate))return false;
+ const parts=candidate.split(".");
+ if(parts.length===4&&parts.every(part=>/^\\d{1,3}$/.test(part)&&Number(part)<=255))return true;
+ if(!candidate.includes(":"))return false;
+ try{const parsed=new URL("http://["+candidate+"]/");return parsed.hostname.startsWith("[")&&parsed.hostname.endsWith("]");}catch{return false;}
+}
 async function render(){const {data:{session:s}}=await supabase.auth.getSession();session=s;show("login",!s);show("signout",!!s);show("claim",false);show("app",false);if(!s)return;
 try{const d=await api();show("app",true);$("owner-label").textContent="Signed in: "+(s.user.email||s.user.id);$("license-count").textContent=d.licenses.length;$("active-count").textContent=d.licenses.filter(x=>x.status==="active").length;$("release-count").textContent=d.releases.length;
 $("licenses").innerHTML=d.licenses.length?d.licenses.map(x=>`<tr><td><code>${esc(x.key_prefix)}…</code></td><td>${esc(x.status)}</td><td>${esc(x.server_ip||"—")}</td><td>${esc(x.expires_at?new Date(x.expires_at).toLocaleString():"Never")}</td><td><div class="action-row">${x.status==="active"?`<button class="button button-secondary" data-revoke="${esc(x.id)}">Revoke</button><button class="button button-secondary" data-ip="${esc(x.id)}">Change IP</button>`:"—"}</div></td></tr>`).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
@@ -19,8 +27,8 @@ $("signout").onclick=signout;$("claim-signout").onclick=signout;
 $("copy-id").onclick=()=>navigator.clipboard.writeText($("user-id").textContent);
 $("copy-key").onclick=()=>navigator.clipboard.writeText($("key-value").textContent);
 $("refresh").onclick=render;
-$("create-license").onsubmit=async e=>{e.preventDefault();$("app-error").textContent="";const f=new FormData(e.currentTarget);try{const d=await api("POST",{action:"create-license",server_ip:f.get("server_ip")||null,expires_at:f.get("expires_at")?new Date(f.get("expires_at")).toISOString():null,notes:f.get("notes")||null});$("key-value").textContent=d.key;show("new-key",true);e.currentTarget.reset();await render();}catch(x){error("app-error",x);}};
-$("licenses").onclick=async e=>{const revoke=e.target.dataset.revoke,ip=e.target.dataset.ip;try{if(revoke){if(!confirm("Revoke this license?"))return;await api("POST",{action:"revoke-license",id:revoke});}if(ip){const address=prompt("Enter the new server IP address:");if(!address)return;await api("POST",{action:"authorize-ip-change",id:ip,server_ip:address});}await render();}catch(x){error("app-error",x);}};
+$("create-license").onsubmit=async e=>{e.preventDefault();$("app-error").textContent="";const f=new FormData(e.currentTarget);const serverIp=String(f.get("server_ip")||"").trim();try{if(serverIp&&!isIpAddress(serverIp))throw Error("Enter a numeric public IPv4 or IPv6 address only. Do not include a hostname or port. Leave this blank to bind the license when the server first starts.");const d=await api("POST",{action:"create-license",server_ip:serverIp||null,expires_at:f.get("expires_at")?new Date(f.get("expires_at")).toISOString():null,notes:f.get("notes")||null});$("key-value").textContent=d.key;show("new-key",true);e.currentTarget.reset();await render();}catch(x){error("app-error",x);}};
+$("licenses").onclick=async e=>{const revoke=e.target.dataset.revoke,ip=e.target.dataset.ip;try{if(revoke){if(!confirm("Revoke this license?"))return;await api("POST",{action:"revoke-license",id:revoke});}if(ip){const address=prompt("Enter the new public IPv4 or IPv6 address (no hostname or port):");if(!address)return;if(!isIpAddress(address))throw Error("Enter a numeric public IPv4 or IPv6 address only. Do not include a hostname or port.");await api("POST",{action:"authorize-ip-change",id:ip,server_ip:address.trim()});}await render();}catch(x){error("app-error",x);}};
 $("releases").onclick=async e=>{
  const button=e.target.closest("[data-delete-release]");
  if(!button)return;
