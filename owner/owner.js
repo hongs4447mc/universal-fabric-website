@@ -18,7 +18,15 @@ function isIpAddress(value){
 }
 async function render(){const {data:{session:s}}=await supabase.auth.getSession();session=s;show("login",!s);show("signout",!!s);show("claim",false);show("app",false);if(!s)return;
 try{const d=await api();show("app",true);$("owner-label").textContent="Signed in: "+(s.user.email||s.user.id);$("license-count").textContent=d.licenses.length;$("active-count").textContent=d.licenses.filter(x=>x.status==="active").length;$("release-count").textContent=d.releases.length;
-$("licenses").innerHTML=d.licenses.length?d.licenses.map(x=>`<tr><td><code>${esc(x.key_prefix)}…</code></td><td>${esc(x.status)}</td><td>${esc(x.server_ip||"—")}</td><td>${esc(x.expires_at?new Date(x.expires_at).toLocaleString():"Never")}</td><td><div class="action-row">${x.status==="active"?`<button class="button button-secondary" data-revoke="${esc(x.id)}">Revoke</button><button class="button button-secondary" data-ip="${esc(x.id)}">Change IP</button>`:"—"}</div></td></tr>`).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
+const publishedReleases=d.releases.filter(x=>x.published);
+$("purchase-release").innerHTML='<option value="">Choose a published JAR…</option>'+publishedReleases.map(x=>'<option value="'+esc(x.version)+'">'+esc(x.version)+' · MC '+esc(x.minecraft_version)+' · '+esc(x.channel)+'</option>').join("");
+$("purchase-release").disabled=publishedReleases.length===0;
+$("purchase-submit").disabled=publishedReleases.length===0;
+$("licenses").innerHTML=d.licenses.length?d.licenses.map(x=>{
+ const actions=x.status==="active"?'<button class="button button-secondary" data-revoke="'+esc(x.id)+'">Revoke</button><button class="button button-secondary" data-ip="'+esc(x.id)+'">Change IP</button>':"—";
+ const expires=x.expires_at?new Date(x.expires_at).toLocaleString():"Never";
+ return '<tr><td><code>'+esc(x.key_prefix)+'…</code></td><td>'+esc(x.customer_email||"—")+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.server_ip||"—")+'</td><td>'+esc(x.release_version||"—")+'<div class="muted">'+esc(x.purchase_email_status||"not_sent")+'</div></td><td>'+esc(expires)+'</td><td><div class="action-row">'+actions+'</div></td></tr>';
+}).join(""):'<tr><td colspan="7">No purchases yet.</td></tr>';
 $("releases").innerHTML=d.releases.length?d.releases.map(x=>`<div class="release-item"><div class="release-row"><div><strong>${esc(x.version)}</strong> · MC ${esc(x.minecraft_version)} · ${esc(x.channel)} · ${x.published?"Published":"Draft"}<div class="muted">${esc(x.file_name||"JAR file")}</div></div><button type="button" class="button button-secondary" data-delete-release="${esc(x.id)}" data-version="${esc(x.version)}">Delete JAR</button></div></div>`).join(""):"No releases yet.";
 }catch(e){if(e.message.includes("not authorized")){show("claim",true);$("user-id").textContent=s.user.id;}else error("app-error",e);}}
 $("discord-login").onclick=async()=>{const {error:e}=await supabase.auth.signInWithOAuth({provider:"discord",options:{redirectTo:"https://hongs4447mc.github.io/universal-fabric-website/owner/"}});if(e)error("login-error",e);};
@@ -27,7 +35,38 @@ $("signout").onclick=signout;$("claim-signout").onclick=signout;
 $("copy-id").onclick=()=>navigator.clipboard.writeText($("user-id").textContent);
 $("copy-key").onclick=()=>navigator.clipboard.writeText($("key-value").textContent);
 $("refresh").onclick=render;
-$("create-license").onsubmit=async e=>{e.preventDefault();$("app-error").textContent="";const f=new FormData(e.currentTarget);const serverIp=String(f.get("server_ip")||"").trim();try{if(serverIp&&!isIpAddress(serverIp))throw Error("Enter a numeric public IPv4 or IPv6 address only. Do not include a hostname or port. Leave this blank to bind the license when the server first starts.");const d=await api("POST",{action:"create-license",server_ip:serverIp||null,expires_at:f.get("expires_at")?new Date(f.get("expires_at")).toISOString():null,notes:f.get("notes")||null});$("key-value").textContent=d.key;show("new-key",true);e.currentTarget.reset();await render();}catch(x){error("app-error",x);}};
+$("create-license").onsubmit=async e=>{
+ e.preventDefault();
+ $("app-error").textContent="";
+ $("purchase-email-message").textContent="Preparing the purchase email…";
+ const f=new FormData(e.currentTarget);
+ const serverIp=String(f.get("server_ip")||"").trim();
+ const customerEmail=String(f.get("customer_email")||"").trim();
+ const releaseVersion=String(f.get("release_version")||"").trim();
+ try{
+  if(!customerEmail||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail))throw Error("Enter a valid customer email address.");
+  if(!releaseVersion)throw Error("Choose a published JAR release.");
+  if(f.get("payment_confirmed")!=="on")throw Error("Confirm that payment has been received before sending.");
+  if(serverIp&&!isIpAddress(serverIp))throw Error("Enter a numeric public IPv4 or IPv6 address only. Do not include a hostname or port. Leave this blank to bind the license when the server first starts.");
+  const d=await api("POST",{
+   action:"create-license",
+   customer_email:customerEmail,
+   release_version:releaseVersion,
+   payment_confirmed:true,
+   server_ip:serverIp||null,
+   expires_at:f.get("expires_at")?new Date(f.get("expires_at")).toISOString():null,
+   notes:f.get("notes")||null
+  });
+  $("key-value").textContent=d.key;
+  $("purchase-email-message").textContent="Email sent to "+d.customer_email+". "+(d.delivery_mode==="attachment"?"The JAR was attached.":"The email contains a private JAR download link valid for seven days.")+" The key is the purchase confirmation.";
+  show("new-key",true);
+  e.currentTarget.reset();
+  await render();
+ }catch(x){
+  $("purchase-email-message").textContent="";
+  error("app-error",x);
+ }
+};
 $("licenses").onclick=async e=>{const revoke=e.target.dataset.revoke,ip=e.target.dataset.ip;try{if(revoke){if(!confirm("Revoke this license?"))return;await api("POST",{action:"revoke-license",id:revoke});}if(ip){const address=prompt("Enter the new public IPv4 or IPv6 address (no hostname or port):");if(!address)return;if(!isIpAddress(address))throw Error("Enter a numeric public IPv4 or IPv6 address only. Do not include a hostname or port.");await api("POST",{action:"authorize-ip-change",id:ip,server_ip:address.trim()});}await render();}catch(x){error("app-error",x);}};
 $("releases").onclick=async e=>{
  const button=e.target.closest("[data-delete-release]");
