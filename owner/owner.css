@@ -27,3 +27,5 @@ th,td{vertical-align:top}
 #license-ips button{white-space:nowrap}
 .ip-cell{white-space:normal;min-width:170px;line-height:1.8;color:#a8ddf5;font-family:ui-monospace,monospace;font-size:.82rem}
 .button-danger{background:rgba(255,90,110,.1);border:1px solid rgba(255,110,130,.45);color:#ffb4bd}
+
+.license-toolbar{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}.show-hidden-control{display:flex;align-items:center;gap:.45rem;color:#b9c9df;font-size:.85rem}.show-hidden-control input{accent-color:#00d9ff}.request-use{white-space:normal;min-width:180px;max-width:360px;line-height:1.5}
