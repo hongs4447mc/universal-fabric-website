@@ -17,3 +17,13 @@
 .is-active{color:#74e3bd}.is-disabled{color:#ff9d9d}
 .button-danger{background:rgba(255,90,110,.1);border:1px solid rgba(255,110,130,.45);color:#ffb4bd}
 th,td{vertical-align:top}
+
+.key-preview{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.text-button{border:0;background:transparent;color:#62dfff;text-decoration:underline;cursor:pointer;font-size:.8rem}
+.revealed-key{display:inline-block;max-width:260px;overflow-wrap:anywhere;color:#62e6ff}
+.license-ips-card{margin-top:1.5rem}
+#license-ips td{vertical-align:middle}
+#license-ips .action-row{flex-wrap:wrap}
+#license-ips button{white-space:nowrap}
+.ip-cell{white-space:normal;min-width:170px;line-height:1.8;color:#a8ddf5;font-family:ui-monospace,monospace;font-size:.82rem}
+.button-danger{background:rgba(255,90,110,.1);border:1px solid rgba(255,110,130,.45);color:#ffb4bd}
