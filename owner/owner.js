@@ -22,22 +22,24 @@ const publishedReleases=d.releases.filter(x=>x.published);
 $("purchase-release").innerHTML='<option value="">Choose a published JAR…</option>'+publishedReleases.map(x=>'<option value="'+esc(x.version)+'">'+esc(x.version)+' · MC '+esc(x.minecraft_version)+' · '+esc(x.channel)+'</option>').join("");
 $("purchase-release").disabled=publishedReleases.length===0;
 $("purchase-submit").disabled=publishedReleases.length===0;
-$("licenses").innerHTML=d.licenses.length?d.licenses.map(x=>{
+const showHidden=$("show-hidden")?.checked===true;const visibleLicenses=d.licenses.filter(x=>showHidden?!!x.hidden_at:!x.hidden_at);$("licenses").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const expires=x.expires_at?new Date(x.expires_at).toLocaleString():"Never";
  const payment=(Number(x.purchase_amount_cents||0)/100).toLocaleString(undefined,{style:"currency",currency:x.currency||"USD"});
  const resend=x.purchase_email_status==="failed"?'<button class="button button-secondary" data-resend="'+esc(x.id)+'">Resend email</button> <button class="button button-secondary" data-test-resend="'+esc(x.id)+'">Test to owner inbox</button>':"";
- const actions='<div class="action-row">'+resend+'<button class="button button-secondary" data-edit="'+esc(x.id)+'" data-current-name="'+esc(x.customer_name||"") +'" data-current-paid="'+esc(x.purchase_amount_cents||0)+'" data-current-expiry="'+esc(x.expires_at||"")+'">Edit details</button></div>';
+ const visibility='<button class="button button-secondary" data-hide-license="' +esc(x.id)+'" data-hidden-next="'+(x.hidden_at?"false":"true")+'">'+(x.hidden_at?"Unhide":"Hide")+'</button>';
+ const actions='<div class="action-row">'+visibility+resend+'<button class="button button-secondary" data-edit="'+esc(x.id)+'" data-current-name="'+esc(x.customer_name||"") +'" data-current-paid="'+esc(x.purchase_amount_cents||0)+'" data-current-expiry="'+esc(x.expires_at||"")+'">Edit details</button></div>';
  const key='<span class="key-preview"><code>'+esc(x.key_prefix)+'…</code> <button class="text-button" data-key="'+esc(x.id)+'">Reveal</button></span>';
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div><small>'+esc(x.release_version||"—")+' · '+esc(x.purchase_email_status||"not_sent")+'</small></td><td>'+key+'</td><td>'+esc(payment)+'</td><td><span class="status-text '+(x.status==="active"?"is-active":"is-disabled")+'">'+esc(x.status)+'</span></td><td>'+esc(expires)+'</td><td>'+actions+'</td></tr>';
 }).join(""):'<tr><td colspan="6">No licenses yet.</td></tr>';
 
-$("license-ips").innerHTML=d.licenses.length?d.licenses.map(x=>{
+$("license-ips").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const ips=(x.ips||[]).map(row=>row.ip).join("<br>")||'<span class="muted">No IP registered yet</span>';
  const disabled=x.status!=="active";
  const toggle='<button class="button '+(disabled?'button-secondary':'button-danger')+'" data-toggle-access="'+esc(x.id)+'" data-next-status="'+(disabled?'active':'revoked')+'">'+(disabled?'Re-enable JAR':'Disable JAR')+'</button>';
  const controls='<div class="action-row"><button class="button button-secondary" data-ip="'+esc(x.id)+'">Change IPs</button>'+toggle+'</div>';
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td><code>'+esc(x.key_prefix)+'…</code></td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(disabled?'is-disabled':'is-active')+'">'+(disabled?'Disabled':'Enabled')+'</span></td><td>'+controls+'</td></tr>';
 }).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
+const requests=d.purchase_requests||[];$("purchase-requests").innerHTML=requests.length?requests.map(x=>{const submitted=x.created_at?new Date(x.created_at).toLocaleString():"—";const server=[x.server_type,x.minecraft_version].filter(Boolean).join(" · ")||"—";return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td class="request-use">'+esc(x.intended_use||"—")+'</td><td>'+esc(server)+'</td><td><span class="status-text">'+esc(x.status||"new")+'</span></td><td>'+esc(submitted)+'</td><td class="request-use">'+esc(x.notes||x.owner_notes||"—")+'</td></tr>';}).join(""):'<tr><td colspan="6">No purchase requests yet.</td></tr>';
 $("releases").innerHTML=d.releases.length?d.releases.map(x=>`<div class="release-item"><div class="release-row"><div><strong>${esc(x.version)}</strong> · MC ${esc(x.minecraft_version)} · ${esc(x.channel)} · ${x.published?"Published":"Draft"}<div class="muted">${esc(x.file_name||"JAR file")}</div></div><button type="button" class="button button-secondary" data-delete-release="${esc(x.id)}" data-version="${esc(x.version)}">Delete JAR</button></div></div>`).join(""):"No releases yet.";
 }catch(e){if(e.message.includes("not authorized")){show("claim",true);$("user-id").textContent=s.user.id;}else error("app-error",e);}}
 $("discord-login").onclick=async()=>{const {error:e}=await supabase.auth.signInWithOAuth({provider:"discord",options:{redirectTo:"https://hongs4447mc.github.io/universal-fabric-website/owner/"}});if(e)error("login-error",e);};
@@ -45,7 +47,7 @@ async function signout(){await supabase.auth.signOut();location.reload();}
 $("signout").onclick=signout;$("claim-signout").onclick=signout;
 $("copy-id").onclick=()=>navigator.clipboard.writeText($("user-id").textContent);
 $("copy-key").onclick=()=>navigator.clipboard.writeText($("key-value").textContent);
-$("refresh").onclick=render;
+$("refresh").onclick=render;$("show-hidden").onchange=render;
 $("create-license").onsubmit=async e=>{
  e.preventDefault();
  $("app-error").textContent="";
@@ -75,8 +77,9 @@ $("create-license").onsubmit=async e=>{
 $("licenses").onclick=async e=>{
  const button=e.target.closest("button");
  if(!button)return;
- const {edit,key,hideKey,resend,testResend}=button.dataset;
+ const {edit,key,hideKey,resend,testResend,hideLicense,hiddenNext}=button.dataset;
  try{
+  if(hideLicense){const hidden=hiddenNext==="true";if(!confirm(hidden?"Hide this license from the main table? It will remain saved and can be shown again.":"Show this license in the main table again?"))return;await api("POST",{action:"hide-license",id:hideLicense,hidden});await render();return;}
   if(resend){
    if(!confirm("Resend the purchase email for this existing license? This will not create a new license or change its active/revoked status."))return;
    button.disabled=true;button.textContent="Sending…";
