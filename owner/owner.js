@@ -20,8 +20,8 @@ async function render(){const {data:{session:s}}=await supabase.auth.getSession(
 try{const d=await api();show("app",true);$("owner-label").textContent="Signed in: "+(s.user.email||s.user.id);$("license-count").textContent=d.licenses.length;$("active-count").textContent=d.licenses.filter(x=>x.status==="active").length;$("release-count").textContent=d.releases.length;
 const publishedReleases=d.releases.filter(x=>x.published);
 $("purchase-release").innerHTML='<option value="">Choose a published JAR…</option>'+publishedReleases.map(x=>'<option value="'+esc(x.version)+'">'+esc(x.version)+' · MC '+esc(x.minecraft_version)+' · '+esc(x.channel)+'</option>').join("");
-$("purchase-release").disabled=publishedReleases.length===0;
-$("purchase-submit").disabled=publishedReleases.length===0;
+$("purchase-release").disabled=true;
+$("purchase-submit").disabled=true;
 const showHidden=$("show-hidden")?.checked===true;const visibleLicenses=d.licenses.filter(x=>showHidden?!!x.hidden_at:!x.hidden_at);$("licenses").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const expires=x.expires_at?new Date(x.expires_at).toLocaleString():"Never";
  const payment=(Number(x.purchase_amount_cents||0)/100).toLocaleString(undefined,{style:"currency",currency:x.currency||"USD"});
@@ -51,7 +51,8 @@ $("refresh").onclick=render;$("show-hidden").onchange=render;
 $("create-license").onsubmit=async e=>{
  e.preventDefault();
  $("app-error").textContent="";
- $("purchase-email-message").textContent="New licence issuance is paused during legal review. Existing licences have not been changed.";\n return;
+ $("purchase-email-message").textContent="New licence issuance is paused during legal review. Existing licences have not been changed.";
+ return;
  const f=new FormData(e.currentTarget);
  const customerEmail=String(f.get("customer_email")||"").trim();
  const releaseVersion=String(f.get("release_version")||"").trim();
@@ -126,7 +127,7 @@ $("license-ips").onclick=async e=>{
    const value=prompt("Enter the single allowed public IPv4/IPv6 address. This replaces the current address. Each IP can belong to only one license. Changes are limited to once every 48 hours.",current);
    if(value===null)return;
    const ips=value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
-   if(!ips.length)throw Error("Enter at least one IP address. To remove access, disable the license.");
+   if(ips.length!==1)throw Error("Enter exactly one IP address. To remove access, disable the license.");
    if(ips.some(x=>!isIpAddress(x)))throw Error("Every entry must be a numeric IPv4 or IPv6 address, with no hostname or port.");
    await api("POST",{action:"set-license-ips",id:ip,ips});
   }
