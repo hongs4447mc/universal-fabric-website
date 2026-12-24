@@ -10,9 +10,9 @@ async function api(method="GET",body){const {data:{session:s}}=await supabase.au
 function error(id,e){$(id).textContent=e?.message||String(e);}
 function isIpAddress(value){
  const candidate=String(value||"").trim();
- if(!candidate||candidate.length>45||/[\\s/%,]/.test(candidate))return false;
+ if(!candidate||candidate.length>45||/[\s/%,]/.test(candidate))return false;
  const parts=candidate.split(".");
- if(parts.length===4&&parts.every(part=>/^\\d{1,3}$/.test(part)&&Number(part)<=255))return true;
+ if(parts.length===4&&parts.every(part=>/^\d{1,3}$/.test(part)&&Number(part)<=255))return true;
  if(!candidate.includes(":"))return false;
  try{const parsed=new URL("http://["+candidate+"]/");return parsed.hostname.startsWith("[")&&parsed.hostname.endsWith("]");}catch{return false;}
 }
