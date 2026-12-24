@@ -51,7 +51,7 @@ $("refresh").onclick=render;$("show-hidden").onchange=render;
 $("create-license").onsubmit=async e=>{
  e.preventDefault();
  $("app-error").textContent="";
- $("purchase-email-message").textContent="Preparing the purchase email…";
+ $("purchase-email-message").textContent="New licence issuance is paused during legal review. Existing licences have not been changed.";\n return;
  const f=new FormData(e.currentTarget);
  const customerEmail=String(f.get("customer_email")||"").trim();
  const releaseVersion=String(f.get("release_version")||"").trim();
@@ -65,7 +65,7 @@ $("create-license").onsubmit=async e=>{
    notes:f.get("notes")||null
   });
   $("key-value").textContent=d.key;
-  $("purchase-email-message").textContent="Email sent to "+d.customer_email+". "+(d.delivery_mode==="attachment"?"The JAR was attached.":"The email contains a private JAR download link valid for seven days.")+" The key is the purchase confirmation.";
+  $("purchase-email-message").textContent="Email sent to "+d.customer_email+". "+(d.delivery_mode==="attachment"?"The JAR was attached.":"The email contains the secure download-page address; the customer must enter their key to receive a private 90-second download link.")+" The key is the purchase confirmation.";
   show("new-key",true);
   e.currentTarget.reset();
   await render();
@@ -84,7 +84,7 @@ $("licenses").onclick=async e=>{
    if(!confirm("Resend the purchase email for this existing license? This will not create a new license or change its active/revoked status."))return;
    button.disabled=true;button.textContent="Sending…";
    const result=await api("POST",{action:"resend-purchase-email",id:resend});
-   $("purchase-email-message").textContent="Purchase email accepted by Resend for "+result.customer_email+". "+(result.delivery_mode==="attachment"?"The JAR was attached.":"The email contains a private JAR download link valid for seven days.");
+   $("purchase-email-message").textContent="Purchase email accepted by Resend for "+result.customer_email+". "+(result.delivery_mode==="attachment"?"The JAR was attached.":"The email contains the secure download-page address; the customer must enter their key to receive a private 90-second download link.");
    await render();return;
   }
   if(testResend){
@@ -123,7 +123,7 @@ $("license-ips").onclick=async e=>{
   if(ip){
    const row=button.closest("tr");
    const current=row.querySelector(".ip-cell").innerText.replace("No IP registered yet","");
-   const value=prompt("Enter all allowed public IPv4/IPv6 addresses, one per line. This replaces the current list. Each IP can belong to only one license. Changes are limited to once every 48 hours.",current);
+   const value=prompt("Enter the single allowed public IPv4/IPv6 address. This replaces the current address. Each IP can belong to only one license. Changes are limited to once every 48 hours.",current);
    if(value===null)return;
    const ips=value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
    if(!ips.length)throw Error("Enter at least one IP address. To remove access, disable the license.");
