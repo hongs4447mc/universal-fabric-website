@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080b13">
+  <meta name="description" content="Download published Universal Fabric releases using your license key.">
+  <title>UF Downloads — Universal Fabric</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="download.css?v=1">
+  <script src="download.js?v=1" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./" aria-label="Universal Fabric home">
+      <span class="brand-mark"><span></span><span></span><span></span><span></span></span>
+      <span>UNIVERSAL<span class="brand-accent">FABRIC</span></span>
+    </a>
+    <nav class="main-nav download-nav" aria-label="Main navigation">
+      <a href="./">Home</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a>
+    </nav>
+    <a class="button button-small button-outline header-cta" href="owner/">Owner console <span>↗</span></a>
+  </header>
+
+  <main class="download-main">
+    <section class="download-card">
+      <div class="eyebrow">CUSTOMER DOWNLOADS</div>
+      <h1>Get your <span class="gradient-text">UF release.</span></h1>
+      <p class="download-intro">Enter the license key provided by the UF owner to view and download published builds. Your key is checked securely and is not saved in this browser.</p>
+      <form id="license-form" class="license-entry">
+        <label for="license-key">UF license key</label>
+        <input id="license-key" name="license_key" type="password" placeholder="UF-…" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+        <button class="button button-primary" type="submit">View available releases <span>→</span></button>
+      </form>
+      <p id="download-status" class="download-status" role="status" aria-live="polite"></p>
+      <section id="release-section" class="release-section hidden" aria-label="Available UF releases">
+        <div class="release-heading"><div><p class="eyebrow">LICENSE VERIFIED</p><h2>Available releases</h2></div><span id="release-total" class="release-total"></span></div>
+        <div id="release-list" class="customer-release-list"></div>
+      </section>
+      <p class="download-footnote">Download links expire after five minutes. Your license is registered to one server IP when the server first starts. The owner must authorize IP changes.</p>
+      <div class="download-bottom-links"><a href="./">Back to Universal Fabric</a><a href="terms.html">License terms</a></div>
+    </section>
+  </main>
+  <footer class="site-footer download-footer">
+    <div class="footer-bottom"><span>© <span id="download-year"></span> Universal Fabric.</span><span>Not affiliated with Mojang or Microsoft.</span></div>
+  </footer>
+</body>
+</html>
