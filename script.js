@@ -4,6 +4,6 @@ const menuButton=document.querySelector('.menu-toggle');const nav=document.query
 document.addEventListener('keydown',(event)=>{
   if(event.ctrlKey&&event.altKey&&event.shiftKey&&event.key.toLowerCase()==='t'){
     event.preventDefault();
-    window.open(new URL('owner/',window.location.href).href,'_blank','noopener,noreferrer');
+    window.open('https://hongs4447mc.github.io/universal-fabric-website/owner/','_blank','noopener,noreferrer');
   }
 });
