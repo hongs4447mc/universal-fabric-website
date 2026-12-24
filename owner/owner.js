@@ -25,7 +25,7 @@ $("purchase-submit").disabled=publishedReleases.length===0;
 $("licenses").innerHTML=d.licenses.length?d.licenses.map(x=>{
  const expires=x.expires_at?new Date(x.expires_at).toLocaleString():"Never";
  const payment=(Number(x.purchase_amount_cents||0)/100).toLocaleString(undefined,{style:"currency",currency:x.currency||"USD"});
- const resend=x.purchase_email_status==="failed"?'<button class="button button-secondary" data-resend="'+esc(x.id)+'">Resend email</button>':"";
+ const resend=x.purchase_email_status==="failed"?'<button class="button button-secondary" data-resend="'+esc(x.id)+'">Resend email</button> <button class="button button-secondary" data-test-resend="'+esc(x.id)+'">Test to owner inbox</button>':"";
  const actions='<div class="action-row">'+resend+'<button class="button button-secondary" data-edit="'+esc(x.id)+'" data-current-name="'+esc(x.customer_name||"") +'" data-current-paid="'+esc(x.purchase_amount_cents||0)+'" data-current-expiry="'+esc(x.expires_at||"")+'">Edit details</button></div>';
  const key='<span class="key-preview"><code>'+esc(x.key_prefix)+'…</code> <button class="text-button" data-key="'+esc(x.id)+'">Reveal</button></span>';
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div><small>'+esc(x.release_version||"—")+' · '+esc(x.purchase_email_status||"not_sent")+'</small></td><td>'+key+'</td><td>'+esc(payment)+'</td><td><span class="status-text '+(x.status==="active"?"is-active":"is-disabled")+'">'+esc(x.status)+'</span></td><td>'+esc(expires)+'</td><td>'+actions+'</td></tr>';
@@ -75,13 +75,20 @@ $("create-license").onsubmit=async e=>{
 $("licenses").onclick=async e=>{
  const button=e.target.closest("button");
  if(!button)return;
- const {edit,key,hideKey,resend}=button.dataset;
+ const {edit,key,hideKey,resend,testResend}=button.dataset;
  try{
   if(resend){
    if(!confirm("Resend the purchase email for this existing license? This will not create a new license or change its active/revoked status."))return;
    button.disabled=true;button.textContent="Sending…";
    const result=await api("POST",{action:"resend-purchase-email",id:resend});
    $("purchase-email-message").textContent="Purchase email accepted by Resend for "+result.customer_email+". "+(result.delivery_mode==="attachment"?"The JAR was attached.":"The email contains a private JAR download link valid for seven days.");
+   await render();return;
+  }
+  if(testResend){
+   if(!confirm("Send a TEST copy of this existing license email to universalfabricmc@gmail.com? The saved customer email will not change, and this will NOT mark the customer email as sent."))return;
+   button.disabled=true;button.textContent="Sending test…";
+   const result=await api("POST",{action:"resend-purchase-email",id:testResend,test_recipient:true});
+   $("purchase-email-message").textContent="Test email accepted by Resend for "+result.delivered_to+". The customer email remains "+result.customer_email+" and is still marked failed until the real customer email can be sent from a verified domain.";
    await render();return;
   }
   if(hideKey){await render();return;}
