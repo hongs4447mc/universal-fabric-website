@@ -23,10 +23,12 @@ $("purchase-release").innerHTML='<option value="">Choose a published JAR…</opt
 $("purchase-release").disabled=publishedReleases.length===0;
 $("purchase-submit").disabled=publishedReleases.length===0;
 $("licenses").innerHTML=d.licenses.length?d.licenses.map(x=>{
- const actions=x.status==="active"?'<button class="button button-secondary" data-revoke="'+esc(x.id)+'">Revoke</button><button class="button button-secondary" data-ip="'+esc(x.id)+'">Change IP</button>':"—";
+ const ips=(x.ips||[]).map(row=>row.ip).join("<br>")||"Not registered yet";
  const expires=x.expires_at?new Date(x.expires_at).toLocaleString():"Never";
- return '<tr><td><code>'+esc(x.key_prefix)+'…</code></td><td>'+esc(x.customer_email||"—")+'</td><td>'+esc(x.status)+'</td><td>'+esc(x.server_ip||"—")+'</td><td>'+esc(x.release_version||"—")+'<div class="muted">'+esc(x.purchase_email_status||"not_sent")+'</div></td><td>'+esc(expires)+'</td><td><div class="action-row">'+actions+'</div></td></tr>';
-}).join(""):'<tr><td colspan="7">No purchases yet.</td></tr>';
+ const payment=(Number(x.purchase_amount_cents||0)/100).toLocaleString(undefined,{style:"currency",currency:x.currency||"USD"});
+ const actions='<div class="action-row"><button class="button button-secondary" data-edit="'+esc(x.id)+'">Edit details</button><button class="button button-secondary" data-ip="'+esc(x.id)+'">Edit IPs</button>'+(x.status==="active"?'<button class="button button-danger" data-revoke="'+esc(x.id)+'">Disable</button>':'<span class="muted">Disabled</span>')+'</div>';
+ return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div><small>'+esc(x.release_version||"—")+' · '+esc(x.purchase_email_status||"not_sent")+'</small></td><td><code>'+esc(x.key_prefix)+'…</code></td><td>'+esc(payment)+'</td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(x.status==="active"?"is-active":"is-disabled")+'">'+esc(x.status)+'</span></td><td>'+esc(expires)+'</td><td>'+actions+'</td></tr>';
+}).join(""):'<tr><td colspan="7">No licenses yet.</td></tr>';
 $("releases").innerHTML=d.releases.length?d.releases.map(x=>`<div class="release-item"><div class="release-row"><div><strong>${esc(x.version)}</strong> · MC ${esc(x.minecraft_version)} · ${esc(x.channel)} · ${x.published?"Published":"Draft"}<div class="muted">${esc(x.file_name||"JAR file")}</div></div><button type="button" class="button button-secondary" data-delete-release="${esc(x.id)}" data-version="${esc(x.version)}">Delete JAR</button></div></div>`).join(""):"No releases yet.";
 }catch(e){if(e.message.includes("not authorized")){show("claim",true);$("user-id").textContent=s.user.id;}else error("app-error",e);}}
 $("discord-login").onclick=async()=>{const {error:e}=await supabase.auth.signInWithOAuth({provider:"discord",options:{redirectTo:"https://hongs4447mc.github.io/universal-fabric-website/owner/"}});if(e)error("login-error",e);};
@@ -40,21 +42,16 @@ $("create-license").onsubmit=async e=>{
  $("app-error").textContent="";
  $("purchase-email-message").textContent="Preparing the purchase email…";
  const f=new FormData(e.currentTarget);
- const serverIp=String(f.get("server_ip")||"").trim();
  const customerEmail=String(f.get("customer_email")||"").trim();
  const releaseVersion=String(f.get("release_version")||"").trim();
  try{
   if(!customerEmail||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail))throw Error("Enter a valid customer email address.");
   if(!releaseVersion)throw Error("Choose a published JAR release.");
-  if(f.get("payment_confirmed")!=="on")throw Error("Confirm that payment has been received before sending.");
-  if(serverIp&&!isIpAddress(serverIp))throw Error("Enter a numeric public IPv4 or IPv6 address only. Do not include a hostname or port. Leave this blank to bind the license when the server first starts.");
   const d=await api("POST",{
    action:"create-license",
    customer_email:customerEmail,
    release_version:releaseVersion,
    payment_confirmed:true,
-   server_ip:serverIp||null,
-   expires_at:f.get("expires_at")?new Date(f.get("expires_at")).toISOString():null,
    notes:f.get("notes")||null
   });
   $("key-value").textContent=d.key;
@@ -67,7 +64,31 @@ $("create-license").onsubmit=async e=>{
   error("app-error",x);
  }
 };
-$("licenses").onclick=async e=>{const revoke=e.target.dataset.revoke,ip=e.target.dataset.ip;try{if(revoke){if(!confirm("Revoke this license?"))return;await api("POST",{action:"revoke-license",id:revoke});}if(ip){const address=prompt("Enter the new public IPv4 or IPv6 address (no hostname or port):");if(!address)return;if(!isIpAddress(address))throw Error("Enter a numeric public IPv4 or IPv6 address only. Do not include a hostname or port.");await api("POST",{action:"authorize-ip-change",id:ip,server_ip:address.trim()});}await render();}catch(x){error("app-error",x);}};
+$("licenses").onclick=async e=>{
+ const revoke=e.target.dataset.revoke,ip=e.target.dataset.ip,edit=e.target.dataset.edit;
+ try{
+  if(revoke){if(!confirm("Disable this license now? The JAR will reject future authorization checks for it."))return;await api("POST",{action:"revoke-license",id:revoke});}
+  if(ip){
+   const current=e.target.closest("tr").querySelector(".ip-cell").innerText.replace("Not registered yet","");
+   const value=prompt("Enter every allowed public IP address, one per line. This replaces the current IP list. Each IP can belong to only one license. Changes are limited to once every 48 hours.",current);
+   if(value===null)return;
+   const ips=value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
+   if(!ips.length)throw Error("Enter at least one IP address. To remove access, disable the license.");
+   if(ips.some(x=>!isIpAddress(x)))throw Error("Every entry must be a numeric IPv4 or IPv6 address, with no hostname or port.");
+   await api("POST",{action:"set-license-ips",id:ip,ips});
+  }
+  if(edit){
+   const row=e.target.closest("tr"),currentName=row.children[0].querySelector("strong").textContent;
+   const name=prompt("Customer name:",currentName==="Name not set"?"":currentName);if(name===null)return;
+   const amountText=prompt("Amount paid in USD (example: 14.99):","0.00");if(amountText===null)return;
+   const amount=Number(amountText);if(!Number.isFinite(amount)||amount<0)throw Error("Enter a valid amount in USD.");
+   const expiryText=prompt("Expiration (YYYY-MM-DD), or leave blank for never:","");if(expiryText===null)return;
+   const expiresAt=expiryText?new Date(expiryText+"T23:59:59").toISOString():null;
+   await api("POST",{action:"update-license-details",id:edit,customer_name:name,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
+  }
+  await render();
+ }catch(x){error("app-error",x);}
+};
 $("releases").onclick=async e=>{
  const button=e.target.closest("[data-delete-release]");
  if(!button)return;
