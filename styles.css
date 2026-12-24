@@ -150,3 +150,36 @@ body.home-page .toast{background:#315f4b;border-color:#315f4b}
  body.home-page .feature-card{background:#fffefa}
  body.home-page .final-cta{background:#e9eee6}
 }
+
+/* Dark, low-glare homepage theme */
+body.home-page{color-scheme:dark;--bg:#101722;--panel:#182230;--panel2:#202d3c;--line:#2b3a4c;--text:#e5eaf0;--muted:#a6b1bf;--cyan:#83c8d8;--blue:#91a9d2;--purple:#a69bc9;background:#101722;color:#e5eaf0}
+body.home-page .site-header{border-color:#2a3949}body.home-page .brand{color:#e5eaf0}body.home-page .brand-accent{color:#83c8d8}body.home-page .brand-mark span{background:#83c8d8}
+body.home-page .main-nav{color:#b4bfcc}body.home-page .main-nav a:hover,body.home-page .footer-links a:hover{color:#83c8d8}
+body.home-page .button-primary{background:#315d6b;color:#f5fbfd;border-color:#477b88}body.home-page .button-primary:hover{background:#3a6d7b}
+body.home-page .button-outline{border-color:#405265;color:#c6d5df;background:#172230}
+body.home-page .eyebrow{color:#8bbfca}body.home-page .pulse-dot{background:#83c8d8}
+body.home-page .hero h1{color:#edf1f5}body.home-page .gradient-text{color:#8bcbd7;background:none}body.home-page .hero-lede{color:#b3bfcc}
+body.home-page .text-link{color:#c2d2dd}body.home-page .text-link span,body.home-page .meta-check{color:#83c8d8}body.home-page .hero-meta{color:#9eacba}
+body.home-page .layout-window{background:#182433;border-color:#34485c;box-shadow:0 18px 48px #0003}body.home-page .layout-title{border-color:#2d4053;color:#9babbc}
+body.home-page .window-dots i{background:#65788b}body.home-page .layout-root{color:#e3eaf1}body.home-page .folder-symbol{color:#83c8d8}
+body.home-page .layout-entry{background:#202f40;border-color:#34495e}body.home-page .layout-entry b{color:#e5edf4}body.home-page .layout-entry small{color:#a4b3c2}body.home-page .layout-entry em{color:#b7d9df;background:#2b4655}
+body.home-page .layout-note,body.home-page .art-caption{color:#9aaaba}body.home-page .trust-strip{border-color:#2a3949}body.home-page .strip-label{color:#91a2b3}
+body.home-page .eco-symbol{background:#203746;color:#9bd1dc}body.home-page .ecosystem-item b{color:#e2e9ef}body.home-page .ecosystem-item small{color:#a1afbd}
+body.home-page .section-heading h2,body.home-page .faq-intro h2,body.home-page .final-cta h2{color:#e7edf2}body.home-page .muted-gradient{color:#9eabb9}
+body.home-page .section-heading>p,body.home-page .faq-intro>p,body.home-page .final-cta>p{color:#aab6c3}
+body.home-page .feature-card,body.home-page .pricing-card{background:#182331;border-color:#304153;color:#e5eaf0}body.home-page .feature-card:hover{border-color:#557486}
+body.home-page .feature-icon{background:#203746;color:#91d0dc}body.home-page .feature-number{color:#92a4b5}body.home-page .feature-card h3,body.home-page .pricing-top h3{color:#e6edf2}
+body.home-page .feature-card p,body.home-page .pricing-top p,body.home-page .payment-note{color:#acb9c6}
+body.home-page .directory-visual,body.home-page .mini-terminal{background:#131e2b;border-color:#304153}body.home-page .directory-visual div{color:#d8e2eb;border-color:#2c3c4e}
+body.home-page .directory-visual small,body.home-page .mini-terminal code small{color:#92a4b5}body.home-page .terminal-top{background:#202d3b}body.home-page .terminal-top i{background:#74889b}body.home-page .terminal-top span{color:#a6b4c2}
+body.home-page .mini-terminal code{color:#dce5ed}body.home-page .mini-terminal code strong{color:#8bcbd7}body.home-page .feature-tags span{border-color:#40566a;color:#b9d5dc}
+body.home-page .feature-card-wide{background:#1b2937}body.home-page .layer-back,body.home-page .layer-mid,body.home-page .layer-front{background:#263d4b;border-color:#527282}
+body.home-page .layer-front b{color:#b8e0e5}body.home-page .layer-front small{color:#a4bdc8}
+body.home-page .pricing-section,body.home-page .faq-section{border-color:#2a3949}body.home-page .plan-kicker{color:#8bcbd7}body.home-page .price strong{color:#a6d5dc}
+body.home-page .price span,body.home-page .pricing-footnote{color:#91a1b0}body.home-page .pricing-divider{background:#304153}
+body.home-page .pricing-footnote a,body.home-page .site-footer a:not(.brand){color:#9acbd5;text-decoration-color:#587b88}
+body.home-page .faq-list details{border-color:#304153}body.home-page .faq-list summary{color:#dfe7ee}body.home-page .faq-list summary span{color:#8bcbd7}body.home-page .faq-list details p{color:#aab7c4}
+body.home-page .final-cta{background:#1b2b38;border-color:#354c5e}body.home-page .final-cta .eyebrow{color:#8bcbd7}body.home-page .final-cta h2{color:#e7edf2}body.home-page .final-cta>p{color:#b2bfcb}
+body.home-page .site-footer{border-color:#2a3949}body.home-page .footer-main>p,body.home-page .footer-links,body.home-page .footer-bottom{color:#91a0af}body.home-page .footer-bottom{border-color:#2b3a4b}
+body.home-page .toast{background:#244b59;border-color:#416a77}
+@media(max-width:620px){body.home-page .feature-card{background:#182331}body.home-page .final-cta{background:#1b2b38}}
