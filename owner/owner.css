@@ -10,3 +10,10 @@
 #purchase-submit{grid-column:1/-1}
 #purchase-email-message{margin:.8rem 0;overflow-wrap:anywhere}
 @media(max-width:700px){#purchase-submit{width:100%}}
+
+.full-row{grid-column:1/-1}
+.ip-cell{white-space:normal;min-width:150px;line-height:1.8;color:#a8ddf5;font-family:ui-monospace,monospace;font-size:.82rem}
+.status-text{font-weight:700;text-transform:capitalize}
+.is-active{color:#74e3bd}.is-disabled{color:#ff9d9d}
+.button-danger{background:rgba(255,90,110,.1);border:1px solid rgba(255,110,130,.45);color:#ffb4bd}
+th,td{vertical-align:top}
