@@ -60,9 +60,14 @@ Java 21 can verify the JWS signature using `KeyFactory.getInstance("Ed25519")` a
 
 ## Customer purchase email
 
-The intended customer experience is one purchase email containing the JAR (as an attachment when it is within the email provider's attachment limit) and the unique purchase confirmation key. The key is proof of purchase and should be retained by the customer. There is no customer-facing license-key download portal in this flow.
+The owner console issues the purchase key and sends one email after the owner checks the manual payment-confirmation box. The email contains the unique key and the selected published JAR. JARs up to 20 MiB are sent as attachments; larger JARs are delivered in the same email using a private signed link that expires after seven days. The customer retains the key as proof of purchase; it is also the key the server uses for license verification. There is no customer-facing license-key download portal in this flow.
 
-Checkout is not connected. Until checkout is enabled, the owner must manually confirm payment before issuing the purchase email. A transactional email provider and verified sender domain are required before sending can be enabled.
+Checkout is not connected. Until checkout is enabled, the owner must manually confirm payment before issuing the purchase email. Configure the following Supabase Edge Function secrets before sending is available:
+
+- `RESEND_API_KEY`: a Resend Sending Access API key scoped to the verified sending domain.
+- `UF_FROM_EMAIL`: a sender such as `Universal Fabric <orders@example.com>` on that verified domain.
+
+Do not place email API keys in website code or GitHub. If the provider rejects a send, the owner dashboard marks the purchase email as failed and shows the provider error.
 
 ## Owner workflows
 
