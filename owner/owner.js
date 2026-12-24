@@ -1,0 +1,24 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const SUPABASE_URL="https://lqkpqmhlfpjljrvbfrtv.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_rf6y3iO5sgz6Eo-vLfshFQ_iN3L4kZx";
+const supabase=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
+const show=(id,on)=>$(id).classList.toggle("hidden",!on);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let session=null;
+async function api(method="GET",body){const {data:{session:s}}=await supabase.auth.getSession();if(!s)throw Error("Please sign in again.");const res=await fetch(SUPABASE_URL+"/functions/v1/uf-owner",{method,headers:{Authorization:"Bearer "+s.access_token,apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await res.json();if(!res.ok)throw Error(data.error||"Request failed");return data;}
+function error(id,e){$(id).textContent=e?.message||String(e);}
+async function render(){const {data:{session:s}}=await supabase.auth.getSession();session=s;show("login",!s);show("signout",!!s);show("claim",false);show("app",false);if(!s)return;
+try{const d=await api();show("app",true);$("owner-label").textContent="Signed in: "+(s.user.email||s.user.id);$("license-count").textContent=d.licenses.length;$("active-count").textContent=d.licenses.filter(x=>x.status==="active").length;$("release-count").textContent=d.releases.length;
+$("licenses").innerHTML=d.licenses.length?d.licenses.map(x=>`<tr><td><code>${esc(x.key_prefix)}…</code></td><td>${esc(x.status)}</td><td>${esc(x.server_ip||"—")}</td><td>${esc(x.expires_at?new Date(x.expires_at).toLocaleString():"Never")}</td><td><div class="action-row">${x.status==="active"?`<button class="button button-secondary" data-revoke="${esc(x.id)}">Revoke</button><button class="button button-secondary" data-ip="${esc(x.id)}">Change IP</button>`:"—"}</div></td></tr>`).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
+$("releases").innerHTML=d.releases.length?d.releases.map(x=>`<div class="release-item"><strong>${esc(x.version)}</strong> · MC ${esc(x.minecraft_version)} · ${esc(x.channel)} · ${x.published?"Published":"Draft"}</div>`).join(""):"No releases yet.";
+}catch(e){if(e.message.includes("not authorized")){show("claim",true);$("user-id").textContent=s.user.id;}else error("app-error",e);}}
+$("discord-login").onclick=async()=>{const {error:e}=await supabase.auth.signInWithOAuth({provider:"discord",options:{redirectTo:location.href}});if(e)error("login-error",e);};
+async function signout(){await supabase.auth.signOut();location.reload();}
+$("signout").onclick=signout;$("claim-signout").onclick=signout;
+$("copy-id").onclick=()=>navigator.clipboard.writeText($("user-id").textContent);
+$("copy-key").onclick=()=>navigator.clipboard.writeText($("key-value").textContent);
+$("refresh").onclick=render;
+$("create-license").onsubmit=async e=>{e.preventDefault();$("app-error").textContent="";const f=new FormData(e.currentTarget);try{const d=await api("POST",{action:"create-license",server_ip:f.get("server_ip")||null,expires_at:f.get("expires_at")?new Date(f.get("expires_at")).toISOString():null,notes:f.get("notes")||null});$("key-value").textContent=d.key;show("new-key",true);e.currentTarget.reset();await render();}catch(x){error("app-error",x);}};
+$("licenses").onclick=async e=>{const revoke=e.target.dataset.revoke,ip=e.target.dataset.ip;try{if(revoke){if(!confirm("Revoke this license?"))return;await api("POST",{action:"revoke-license",id:revoke});}if(ip){const address=prompt("Enter the new server IP address:");if(!address)return;await api("POST",{action:"authorize-ip-change",id:ip,server_ip:address});}await render();}catch(x){error("app-error",x);}};
+supabase.auth.onAuthStateChange(()=>render());render();
