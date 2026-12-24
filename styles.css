@@ -183,3 +183,38 @@ body.home-page .final-cta{background:#1b2b38;border-color:#354c5e}body.home-page
 body.home-page .site-footer{border-color:#2a3949}body.home-page .footer-main>p,body.home-page .footer-links,body.home-page .footer-bottom{color:#91a0af}body.home-page .footer-bottom{border-color:#2b3a4b}
 body.home-page .toast{background:#244b59;border-color:#416a77}
 @media(max-width:620px){body.home-page .feature-card{background:#182331}body.home-page .final-cta{background:#1b2b38}}
+
+
+/* Monochrome typography: all homepage text is white */
+body.home-page,
+body.home-page *:not(svg):not(path):not(circle):not(rect):not(line):not(polyline):not(polygon){
+  color:#fff !important;
+}
+body.home-page .gradient-text,
+body.home-page .muted-gradient{
+  color:#fff !important;
+  background:none !important;
+  -webkit-text-fill-color:#fff !important;
+}
+body.home-page a,
+body.home-page a:hover,
+body.home-page button,
+body.home-page .button,
+body.home-page .button-primary,
+body.home-page .button-outline,
+body.home-page .brand,
+body.home-page .brand-accent,
+body.home-page .main-nav,
+body.home-page .footer-links,
+body.home-page .footer-bottom{
+  color:#fff !important;
+}
+body.home-page .feature-icon,
+body.home-page .eco-symbol,
+body.home-page .folder-symbol,
+body.home-page .meta-check,
+body.home-page .text-link span,
+body.home-page .faq-list summary span{
+  color:#fff !important;
+}
+body.home-page ::placeholder{color:#fff !important;opacity:.8}
