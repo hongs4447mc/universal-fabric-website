@@ -1,9 +1,9 @@
 const menuButton=document.querySelector('.menu-toggle');const nav=document.querySelector('.main-nav');if(menuButton&&nav){menuButton.addEventListener('click',()=>{const open=nav.classList.toggle('open');menuButton.setAttribute('aria-expanded',String(open));});nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menuButton.setAttribute('aria-expanded','false');}));}const year=document.querySelector('#year');if(year)year.textContent=new Date().getFullYear();const toast=document.querySelector('.toast');document.querySelectorAll('[data-placeholder]').forEach(button=>button.addEventListener('click',()=>{if(!toast)return;toast.textContent='Checkout is not connected yet. No payment has been taken.';toast.classList.add('show');window.clearTimeout(window.__ufToastTimer);window.__ufToastTimer=window.setTimeout(()=>toast.classList.remove('show'),3200);}));
 
-// Open HONGS Control Center with Ctrl + Alt + Shift + T.
+// Open the private UF Owner Dashboard with Ctrl + Alt + Shift + T.
 document.addEventListener('keydown',(event)=>{
   if(event.ctrlKey&&event.altKey&&event.shiftKey&&event.key.toLowerCase()==='t'){
     event.preventDefault();
-    window.open('http://127.0.0.1:8765/','_blank','noopener,noreferrer');
+    window.open(new URL('owner/',window.location.href).href,'_blank','noopener,noreferrer');
   }
 });
