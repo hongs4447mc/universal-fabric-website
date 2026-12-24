@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
   <script src="script.js" defer></script>
 </head>
 <body>
@@ -24,6 +25,7 @@
     <nav class="main-nav" aria-label="Main navigation">
       <a href="#features">Features</a><a href="#community">Ecosystem</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a>
     </nav>
+    <div class="header-account"><button class="button button-small button-outline auth-button" id="discord-login" type="button">Sign in with Discord <span>↗</span></button><div class="account-state" id="account-state" hidden><img id="account-avatar" alt="" /><span id="account-name"></span><button id="discord-logout" type="button">Sign out</button></div></div>
     <a class="button button-small button-outline header-cta" href="#pricing">Get UF <span>↗</span></a>
   </header>
 
