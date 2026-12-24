@@ -58,30 +58,11 @@ The private key is stored server-side in a service-role-only database table. Nev
 
 Java 21 can verify the JWS signature using `KeyFactory.getInstance("Ed25519")` and `Signature.getInstance("Ed25519")`. For an Ed25519 raw public key, prepend the X.509 SubjectPublicKeyInfo bytes `302a300506032b6570032100`, then wrap them in an `X509EncodedKeySpec`. Verify the signature over the ASCII bytes of `base64url(header) + "." + base64url(payload)`. Parse claims only after signature verification, then enforce `iss`, `aud`, `sub`, `server_ip`, `iat`, and `exp`.
 
-## Customer download API
+## Customer purchase email
 
-### List published releases
+The intended customer experience is one purchase email containing the JAR (as an attachment when it is within the email provider's attachment limit) and the unique purchase confirmation key. The key is proof of purchase and should be retained by the customer. There is no customer-facing license-key download portal in this flow.
 
-```json
-{
-  "action": "list-releases",
-  "license_key": "UF-<64 hexadecimal characters>"
-}
-```
-
-The response contains published release metadata only.
-
-### Create a download link
-
-```json
-{
-  "action": "create-download",
-  "license_key": "UF-<64 hexadecimal characters>",
-  "version": "1.0.0"
-}
-```
-
-The response contains a signed URL that expires after five minutes. Do not store the URL permanently or publish it publicly.
+Checkout is not connected. Until checkout is enabled, the owner must manually confirm payment before issuing the purchase email. A transactional email provider and verified sender domain are required before sending can be enabled.
 
 ## Owner workflows
 
