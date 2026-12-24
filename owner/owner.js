@@ -48,32 +48,9 @@ $("signout").onclick=signout;$("claim-signout").onclick=signout;
 $("copy-id").onclick=()=>navigator.clipboard.writeText($("user-id").textContent);
 $("copy-key").onclick=()=>navigator.clipboard.writeText($("key-value").textContent);
 $("refresh").onclick=render;$("show-hidden").onchange=render;
-$("create-license").onsubmit=async e=>{
+$("create-license").onsubmit=e=>{
  e.preventDefault();
- $("app-error").textContent="";
  $("purchase-email-message").textContent="New licence issuance is paused during legal review. Existing licences have not been changed.";
- return;
- const f=new FormData(e.currentTarget);
- const customerEmail=String(f.get("customer_email")||"").trim();
- const releaseVersion=String(f.get("release_version")||"").trim();
- try{
-  if(!customerEmail||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail))throw Error("Enter a valid customer email address.");
-  if(!releaseVersion)throw Error("Choose a published JAR release.");
-  const d=await api("POST",{
-   action:"create-license",
-   customer_email:customerEmail,
-   release_version:releaseVersion,
-   notes:f.get("notes")||null
-  });
-  $("key-value").textContent=d.key;
-  $("purchase-email-message").textContent="Email sent to "+d.customer_email+". "+(d.delivery_mode==="attachment"?"The JAR was attached.":"The email contains the secure download-page address; the customer must enter their key to receive a private 90-second download link.")+" The key is the purchase confirmation.";
-  show("new-key",true);
-  e.currentTarget.reset();
-  await render();
- }catch(x){
-  $("purchase-email-message").textContent="";
-  error("app-error",x);
- }
 };
 $("licenses").onclick=async e=>{
  const button=e.target.closest("button");
