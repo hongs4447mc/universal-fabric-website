@@ -13,7 +13,7 @@ try{const d=await api();show("app",true);$("owner-label").textContent="Signed in
 $("licenses").innerHTML=d.licenses.length?d.licenses.map(x=>`<tr><td><code>${esc(x.key_prefix)}…</code></td><td>${esc(x.status)}</td><td>${esc(x.server_ip||"—")}</td><td>${esc(x.expires_at?new Date(x.expires_at).toLocaleString():"Never")}</td><td><div class="action-row">${x.status==="active"?`<button class="button button-secondary" data-revoke="${esc(x.id)}">Revoke</button><button class="button button-secondary" data-ip="${esc(x.id)}">Change IP</button>`:"—"}</div></td></tr>`).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
 $("releases").innerHTML=d.releases.length?d.releases.map(x=>`<div class="release-item"><strong>${esc(x.version)}</strong> · MC ${esc(x.minecraft_version)} · ${esc(x.channel)} · ${x.published?"Published":"Draft"}</div>`).join(""):"No releases yet.";
 }catch(e){if(e.message.includes("not authorized")){show("claim",true);$("user-id").textContent=s.user.id;}else error("app-error",e);}}
-$("discord-login").onclick=async()=>{const {error:e}=await supabase.auth.signInWithOAuth({provider:"discord",options:{redirectTo:location.href}});if(e)error("login-error",e);};
+$("discord-login").onclick=async()=>{const {error:e}=await supabase.auth.signInWithOAuth({provider:"discord",options:{redirectTo:"https://hongs4447mc.github.io/universal-fabric-website/owner/"}});if(e)error("login-error",e);};
 async function signout(){await supabase.auth.signOut();location.reload();}
 $("signout").onclick=signout;$("claim-signout").onclick=signout;
 $("copy-id").onclick=()=>navigator.clipboard.writeText($("user-id").textContent);
