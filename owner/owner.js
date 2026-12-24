@@ -22,3 +22,12 @@ $("refresh").onclick=render;
 $("create-license").onsubmit=async e=>{e.preventDefault();$("app-error").textContent="";const f=new FormData(e.currentTarget);try{const d=await api("POST",{action:"create-license",server_ip:f.get("server_ip")||null,expires_at:f.get("expires_at")?new Date(f.get("expires_at")).toISOString():null,notes:f.get("notes")||null});$("key-value").textContent=d.key;show("new-key",true);e.currentTarget.reset();await render();}catch(x){error("app-error",x);}};
 $("licenses").onclick=async e=>{const revoke=e.target.dataset.revoke,ip=e.target.dataset.ip;try{if(revoke){if(!confirm("Revoke this license?"))return;await api("POST",{action:"revoke-license",id:revoke});}if(ip){const address=prompt("Enter the new server IP address:");if(!address)return;await api("POST",{action:"authorize-ip-change",id:ip,server_ip:address});}await render();}catch(x){error("app-error",x);}};
 supabase.auth.onAuthStateChange(()=>render());render();
+$("release-form").onsubmit=async e=>{e.preventDefault();const status=$("upload-status");status.textContent="Preparing secure upload…";const f=new FormData(e.currentTarget),file=f.get("file");try{
+ if(!file||!file.name.toLowerCase().endsWith(".jar"))throw Error("Choose a .jar file.");
+ const meta=await api("POST",{action:"create-release-upload",version:f.get("version"),file_name:file.name,file_size:file.size});
+ const {error:uploadError}=await supabase.storage.from("uf-releases").uploadToSignedUrl(meta.path,meta.token,file,{contentType:"application/java-archive",upsert:false});
+ if(uploadError)throw uploadError;
+ status.textContent="Calculating checksum…";const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());const hash=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,"0")).join("");
+ await api("POST",{action:"publish-release",version:f.get("version"),minecraft_version:f.get("minecraft_version"),channel:f.get("channel"),path:meta.path,file_name:file.name,file_size:file.size,sha256:hash,notes:f.get("notes")||null});
+ status.textContent="Release uploaded and published.";e.currentTarget.reset();await render();
+ }catch(x){status.textContent=x.message||String(x);}};
