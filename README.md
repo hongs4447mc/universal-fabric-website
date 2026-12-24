@@ -32,3 +32,26 @@ The site currently describes three distinct environments: Fabric mods in `mods/`
 
 ## Design reference
 The page section order follows the public structure of UniverseSpigot's homepage. All UF text, styles, branding and illustration elements in this repository are original. Do not copy third-party logos, testimonials, photographs or proprietary assets.
+
+
+## Discord sign-in (Supabase Auth)
+
+The website uses Supabase Auth with Discord OAuth. The browser contains only the project's publishable key; never add a Discord client secret, Supabase secret key, or service-role key to this repository.
+
+Production website URL:
+- `https://hongs4447mc.github.io/universal-fabric-website/`
+
+In Supabase Dashboard → Authentication → URL Configuration:
+- Set the Site URL to the production URL above.
+- Add the exact production URL above to Redirect URLs.
+- For local testing, optionally add `http://localhost:8000/**`.
+
+In Discord Developer Portal → OAuth2:
+- Add this Supabase callback URL as the Redirect URI:
+  `https://lqkpqmhlfpjljrvbfrtv.supabase.co/auth/v1/callback`
+
+In Supabase Dashboard → Authentication → Providers → Discord:
+- Enable Discord.
+- Enter the Discord Application Client ID and Client Secret there. Do not commit either value to GitHub or paste the secret into chat.
+
+The website's Discord button starts OAuth and restores the signed-in session on return. Sign-in is not administrator authorization: do not expose licence records or privileged actions based only on a browser-side login check. Owner-only licence operations must be enforced by server-side Edge Functions and database policies.
