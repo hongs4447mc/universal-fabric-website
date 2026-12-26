@@ -52,10 +52,10 @@ $("license-ips").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const ips=(x.ips||[]).map(row=>row.ip).join("<br>")||'<span class="muted">No IP registered yet</span>';
  const disabled=x.status!=="active";
  const reason=typeof x.revocation_reason==="string"?x.revocation_reason:"";
- const statusLabel=disabled?"Terminated":"Enabled";
- const statusNote=disabled&&reason?'<small class="revocation-note">'+esc(reason)+'</small>':"";
+ const statusLabel=x.status==="revoked"?"Terminated":(disabled?"Expired":"Enabled");
+ const statusNote=x.status==="revoked"&&reason?'<small class="revocation-note">'+esc(reason)+'</small>':"";
  const terminateField=disabled?"":'<label class="revoke-reason-label">Message shown in the server console if UF is terminated<textarea rows="3" maxlength="1000" data-revoke-reason-for="'+esc(x.id)+'" placeholder="Write why this UF license is being terminated."></textarea></label>';
- const toggle='<button class="button '+(disabled?'button-secondary':'button-danger')+'" data-toggle-access="'+esc(x.id)+'" data-next-status="'+(disabled?'active':'revoked')+'">'+(disabled?'Re-enable JAR':'Terminate JAR')+'</button>';
+ const toggle=x.status==="expired"?"":'<button class="button '+(disabled?'button-secondary':'button-danger')+'" data-toggle-access="'+esc(x.id)+'" data-next-status="'+(disabled?'active':'revoked')+'">'+(disabled?'Re-enable JAR':'Terminate JAR')+'</button>';
  const controls='<div class="license-owner-controls"><button class="button button-secondary" data-ip="'+esc(x.id)+'">Change IP</button>'+terminateField+toggle+'</div>';
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td><code>'+esc(x.key_prefix)+'…</code></td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(disabled?'is-disabled':'is-active')+'">'+statusLabel+'</span>'+statusNote+'</td><td>'+controls+'</td></tr>';
 }).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
