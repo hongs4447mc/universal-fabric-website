@@ -9,14 +9,14 @@ A responsive static website for Universal Fabric, using original UF branding, co
 - `terms.html`, `privacy.html`, `refunds.html` — legal drafts; not final customer policies
 
 ## Current release status
-Commercial sales and new licence issuance are paused. The deployed Supabase services support existing licence verification and key-gated downloads, but this repository does not contain the Universal Fabric server-loader source.
+Commercial sales remain paused pending a tested stable release, compatibility verification and legal review. Purchase requests can be submitted and reviewed. The deployed Supabase services support existing licence verification and key-gated downloads, but this repository does not contain the Universal Fabric server-loader source.
 
 The connected Supabase project currently has one published `1.0 beta` release for Minecraft `1.21.11`, named `server.jar`. A published beta is not a production/stable release. Do not advertise it as stable or accept payment for it without a complete loader, package, compatibility and release test.
 
 ## Current sales and fulfilment status
-- No payment processor or checkout is connected.
-- The public purchase-request form and owner approval workflow are not connected.
-- The owner dashboard can review existing licence/release records and manage existing licences, but new licence issuance is blocked by the server-side API.
+- No payment processor or automatic checkout is connected. The owner supplies an HTTPS payment link manually; the website never charges customers or treats a payment report as proof of cleared funds.
+- The public purchase-request form is connected to a rate-limited Supabase Edge Function. The owner dashboard supports approve/decline, recording a customer payment report, and verified-payment issuance.
+- The owner dashboard can manage existing licences and IPs, and it can fulfil a purchase request only after the customer reports payment, the owner independently verifies cleared funds, a published stable release exists, and one globally routable public IP is provided. Direct/manual key creation remains blocked.
 - The private download bucket and key-gated download endpoint are deployed. The endpoint checks active status, expiration and assigned release, then creates a private signed URL that expires after 90 seconds.
 - Do not create or send a licence until payment has been independently verified by the owner and the legal review is complete.
 

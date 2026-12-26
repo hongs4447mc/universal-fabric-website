@@ -63,13 +63,19 @@ Java 21 can verify the JWS signature using `KeyFactory.getInstance("Ed25519")` a
 
 The public download page is for existing licence holders only. The customer submits a key; the server checks the key hash, active status, expiry and assigned published release. A successful check returns a private signed URL that expires after 90 seconds. The website does not expose a permanent public JAR URL.
 
-## Owner dashboard and current limitations
+## Public purchase requests and owner fulfillment
 
-The owner dashboard authenticates through Discord OAuth and the owner API checks the authenticated Supabase user against `public.uf_owner_users`.
+- Public request endpoint: `POST https://lqkpqmhlfpjljrvbfrtv.supabase.co/functions/v1/uf-purchase-request`.
+- The endpoint is limited to the UF GitHub Pages origin, validates form fields, uses a Cloudflare connection-IP hash for rate limiting, and writes new requests with status `new`. It never takes payment.
+- The owner dashboard authenticates with Discord OAuth. The `uf-owner` Edge Function independently verifies the Supabase user and checks `public.uf_owner_users` before every owner action.
+- The owner can approve or decline a new request. Approval requires a supplied HTTPS payment link and a published stable release. The owner sends the link to the customer through the agreed support channel.
+- When the customer says they have paid, the owner records the report as `payment_reported`. This status is not proof of payment.
+- Only after the owner independently verifies that funds have cleared can they issue the licence. The database function locks the request, checks the reported-payment state, requires a published stable release, creates the key hash and Vault secret atomically, records the payment verification, and binds exactly one globally routable public IP.
+- The initial IP is assigned during issuance. Later IP changes go through the existing owner-only IP-change function, which enforces the 48-hour cooldown and global IP uniqueness.
+- The direct `create-license` action remains blocked. The paid-request flow cannot issue beta or development releases.
+- The customer receives a key from the owner via the agreed support channel and downloads their assigned JAR through the secure download page. The storage URL is private and expires after 90 seconds.
 
-The deployed owner API supports management of existing licence records, licence-key recovery for the owner, revocation/reactivation, owner-controlled IP changes, release upload/publication and release deletion. The `create-license` action currently returns HTTP 423 and refuses new issuance while legal review is in progress.
-
-The purchase-request table exists, but the public request submission form, owner approval/decline controls, payment-link workflow and customer payment-notification workflow are not connected. The current dashboard displays request records only. No payment processor or checkout is connected.
+No payment processor or automated checkout is connected. The owner supplies payment links manually and verifies cleared funds outside this site. The public Terms, Privacy Notice and Refund Policy are still drafts, and the current published JAR is a beta release. Do not take commercial payment or fulfil a licence until the legal review, final customer documents, actual server-loader license enforcement and a stable-release test are complete.
 
 ## Release status
 

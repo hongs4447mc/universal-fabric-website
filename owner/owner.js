@@ -10,11 +10,26 @@ async function api(method="GET",body){const {data:{session:s}}=await supabase.au
 function error(id,e){$(id).textContent=e?.message||String(e);}
 function isIpAddress(value){
  const candidate=String(value||"").trim();
- if(!candidate||candidate.length>45||/[\s/%,]/.test(candidate))return false;
+ if(!candidate||candidate.length>45||/[\\s/%,]/.test(candidate))return false;
  const parts=candidate.split(".");
- if(parts.length===4&&parts.every(part=>/^\d{1,3}$/.test(part)&&Number(part)<=255))return true;
+ if(parts.length===4&&parts.every(part=>/^\\d{1,3}$/.test(part)&&Number(part)<=255)){
+  const [a,b,c]=parts.map(Number);
+  if(a===0||a===10||a===127||a>=224)return false;
+  if(a===100&&b>=64&&b<=127)return false;
+  if(a===169&&b===254)return false;
+  if(a===172&&b>=16&&b<=31)return false;
+  if(a===192&&(b===0||b===168))return false;
+  if(a===192&&b===88&&c===99)return false;
+  if(a===198&&(b===18||b===19||(b===51&&c===100)))return false;
+  if(a===203&&b===0&&c===113)return false;
+  return true;
+ }
  if(!candidate.includes(":"))return false;
- try{const parsed=new URL("http://["+candidate+"]/");return parsed.hostname.startsWith("[")&&parsed.hostname.endsWith("]");}catch{return false;}
+ try{
+  const parsed=new URL("http://["+candidate+"]/");if(!parsed.hostname.startsWith("[")||!parsed.hostname.endsWith("]"))return false;
+  const normalized=parsed.hostname.slice(1,-1).toLowerCase(),first=Number.parseInt(normalized.split(":")[0]||"0",16);
+  return Number.isFinite(first)&&first>=0x2000&&first<=0x3fff&&!normalized.startsWith("2001:db8:");
+ }catch{return false;}
 }
 async function render(){const {data:{session:s}}=await supabase.auth.getSession();session=s;show("login",!s);show("signout",!!s);show("claim",false);show("app",false);if(!s)return;
 try{const d=await api();show("app",true);$("owner-label").textContent="Signed in: "+(s.user.email||s.user.id);$("license-count").textContent=d.licenses.length;$("active-count").textContent=d.licenses.filter(x=>x.status==="active").length;$("release-count").textContent=d.releases.length;
@@ -39,7 +54,29 @@ $("license-ips").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const controls='<div class="action-row"><button class="button button-secondary" data-ip="'+esc(x.id)+'">Change IPs</button>'+toggle+'</div>';
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td><code>'+esc(x.key_prefix)+'…</code></td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(disabled?'is-disabled':'is-active')+'">'+(disabled?'Disabled':'Enabled')+'</span></td><td>'+controls+'</td></tr>';
 }).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
-const requests=d.purchase_requests||[];$("purchase-requests").innerHTML=requests.length?requests.map(x=>{const submitted=x.created_at?new Date(x.created_at).toLocaleString():"—";const server=[x.server_type,x.minecraft_version].filter(Boolean).join(" · ")||"—";return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td class="request-use">'+esc(x.intended_use||"—")+'</td><td>'+esc(server)+'</td><td><span class="status-text">'+esc(x.status||"new")+'</span></td><td>'+esc(submitted)+'</td><td class="request-use">'+esc(x.notes||x.owner_notes||"—")+'</td></tr>';}).join(""):'<tr><td colspan="6">No purchase requests yet.</td></tr>';
+const requests=d.purchase_requests||[];
+const stableReleases=d.releases.filter(x=>x.published&&x.channel==="stable");
+window.__UF_STABLE_RELEASES=stableReleases;
+$("purchase-requests").innerHTML=requests.length?requests.map(x=>{
+ const submitted=x.created_at?new Date(x.created_at).toLocaleString():"—";
+ const server=[x.server_type,x.minecraft_version].filter(Boolean).join(" · ")||"—";
+ const paymentLink=x.payment_link?'<a href="'+esc(x.payment_link)+'" target="_blank" rel="noopener noreferrer">Open link</a> <button type="button" class="text-button" data-copy-payment-link="'+esc(x.payment_link)+'">Copy</button>':'<span class="muted">Not set</span>';
+ let actions="";
+ if(x.status==="new"){
+  actions='<div class="purchase-actions"><button type="button" class="button button-secondary" data-approve-request="'+esc(x.id)+'" '+(stableReleases.length?"":"disabled title=\"Publish a stable release before approval\"")+'>Approve + payment link</button><button type="button" class="button button-danger" data-decline-request="'+esc(x.id)+'">Decline</button></div>';
+  if(!stableReleases.length)actions+='<small class="muted">Approval is blocked until a stable JAR is published.</small>';
+ }else if(x.status==="approved"){
+  actions='<button type="button" class="button button-secondary" data-payment-reported="'+esc(x.id)+'">Record payment reported</button>';
+ }else if(x.status==="payment_reported"){
+  actions=stableReleases.length?'<button type="button" class="button button-primary" data-issue-paid="'+esc(x.id)+'">Verify + issue licence</button>':'<button type="button" class="button button-secondary" disabled>Stable JAR required</button>';
+ }else if(x.status==="fulfilled"){
+  actions='<span class="status-text is-active">Fulfilled</span><small class="muted">Licence: '+esc(x.issued_license_id||"—")+'</small>';
+ }else if(x.status==="declined"){
+  actions='<span class="muted">No further action</span>';
+ }
+ const details=[x.notes,x.owner_notes].filter(Boolean).join(" · ")||"—";
+ return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td class="request-use">'+esc(x.intended_use||"—")+'<div class="muted">'+esc(details)+'</div></td><td>'+esc(server)+(x.server_ip?'<div class="muted">'+esc(x.server_ip)+'</div>':'')+'</td><td><span class="status-text">'+esc(x.status||"new")+'</span></td><td>'+paymentLink+'</td><td>'+esc(submitted)+'</td><td>'+actions+'</td></tr>';
+}).join(""):'<tr><td colspan="7">No purchase requests yet.</td></tr>';
 $("releases").innerHTML=d.releases.length?d.releases.map(x=>`<div class="release-item"><div class="release-row"><div><strong>${esc(x.version)}</strong> · MC ${esc(x.minecraft_version)} · ${esc(x.channel)} · ${x.published?"Published":"Draft"}<div class="muted">${esc(x.file_name||"JAR file")}</div></div><button type="button" class="button button-secondary" data-delete-release="${esc(x.id)}" data-version="${esc(x.version)}">Delete JAR</button></div></div>`).join(""):"No releases yet.";
 }catch(e){if(e.message.includes("not authorized")){show("claim",true);$("user-id").textContent=s.user.id;}else error("app-error",e);}}
 $("discord-login").onclick=async()=>{const {error:e}=await supabase.auth.signInWithOAuth({provider:"discord",options:{redirectTo:"https://hongs4447mc.github.io/universal-fabric-website/owner/"}});if(e)error("login-error",e);};
@@ -51,6 +88,59 @@ $("refresh").onclick=render;$("show-hidden").onchange=render;
 $("create-license").onsubmit=e=>{
  e.preventDefault();
  $("purchase-email-message").textContent="New licence issuance is paused during legal review. Existing licences have not been changed.";
+};
+$("refresh-requests").onclick=render;
+$("purchase-requests").onclick=async e=>{
+ const button=e.target.closest("button");if(!button)return;
+ const {approveRequest,declineRequest,paymentReported,issuePaid,copyPaymentLink}=button.dataset;
+ try{
+  if(copyPaymentLink){await navigator.clipboard.writeText(copyPaymentLink);button.textContent="Copied";return;}
+  if(approveRequest){
+   const paymentLink=prompt("Paste the HTTPS payment link you will send to this customer. Do not ask them to pay before you approve their request.","https://");
+   if(paymentLink===null)return;
+   const parsed=new URL(paymentLink.trim());if(parsed.protocol!=="https:")throw Error("Payment links must use HTTPS.");
+   const ownerNotes=prompt("Optional owner notes:","")||"";
+   button.disabled=true;button.textContent="Approving…";
+   await api("POST",{action:"review-purchase-request",id:approveRequest,decision:"approved",payment_link:parsed.href,owner_notes:ownerNotes});
+   await render();return;
+  }
+  if(declineRequest){
+   if(!confirm("Decline this purchase request? No payment link or licence will be issued."))return;
+   const ownerNotes=prompt("Optional reason / owner notes:","")||"";
+   await api("POST",{action:"review-purchase-request",id:declineRequest,decision:"declined",owner_notes:ownerNotes});
+   await render();return;
+  }
+  if(paymentReported){
+   if(!confirm("Has the customer told you they sent payment? This only records their report. It does NOT verify that funds cleared."))return;
+   const ownerNotes=prompt("Optional payment reference / notes (do not enter card or bank credentials):","")||"";
+   await api("POST",{action:"record-payment-reported",id:paymentReported,owner_notes:ownerNotes});
+   await render();return;
+  }
+  if(issuePaid){
+   if(!confirm("Have you independently verified that the payment has fully cleared in your payment provider or bank? Only continue after the funds have cleared. This will create one licence bound to one public IP."))return;
+   const ip=prompt("Enter the customer's one public server IPv4 or IPv6 address:");
+   if(ip===null)return;
+   if(!isIpAddress(ip))throw Error("Enter one globally routable public IPv4 or IPv6 address. Private, loopback, reserved and documentation addresses are rejected.");
+   const stable=window.__UF_STABLE_RELEASES||[];
+   if(!stable.length)throw Error("Publish a tested stable UF JAR before issuing a paid licence.");
+   let releaseVersion=stable.length===1?stable[0].version:prompt("Choose a published stable release:\n"+stable.map(x=>x.version+" (MC "+x.minecraft_version+")").join("\n"),stable[0].version);
+   if(releaseVersion===null||!stable.some(x=>x.version===releaseVersion))return;
+   const amountText=prompt("Amount actually received in USD (example: 14.99):","0.00");
+   if(amountText===null)return;
+   const amount=Number(amountText);if(!Number.isFinite(amount)||amount<0)throw Error("Enter the amount actually received.");
+   const expiryText=prompt("Expiration date (YYYY-MM-DD), or leave blank for no expiration:","");
+   if(expiryText===null)return;
+   let expiresAt=null;
+   if(expiryText.trim()){const date=new Date(expiryText.trim()+"T23:59:59");if(Number.isNaN(date.getTime())||date.getTime()<=Date.now())throw Error("Enter a future expiration date.");expiresAt=date.toISOString();}
+   button.disabled=true;button.textContent="Issuing…";
+   const result=await api("POST",{action:"issue-paid-purchase",id:issuePaid,server_ip:ip.trim(),release_version:releaseVersion,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
+   await render();
+   const box=$("issued-purchase-key");box.classList.remove("hidden");
+   box.innerHTML='<strong>Licence issued after payment verification</strong><p class="muted">Customer: '+esc(result.customer_email)+' · Release: '+esc(result.release_version)+' · IP: '+esc(result.server_ip)+'</p><div class="copy-row"><code id="issued-purchase-key-value">'+esc(result.key)+'</code><button type="button" class="button button-secondary" id="copy-issued-purchase-key">Copy key</button></div><p class="muted">Send this key to the customer through your support channel. They can use the secure UF download page; the JAR download URL expires after 90 seconds.</p>';
+   $("copy-issued-purchase-key").onclick=async()=>{await navigator.clipboard.writeText(result.key);$("copy-issued-purchase-key").textContent="Copied";};
+   box.scrollIntoView({behavior:"smooth",block:"nearest"});
+  }
+ }catch(x){error("app-error",x);button.disabled=false;}
 };
 $("licenses").onclick=async e=>{
  const button=e.target.closest("button");

@@ -218,3 +218,21 @@ body.home-page .faq-list summary span{
   color:#fff !important;
 }
 body.home-page ::placeholder{color:#fff !important;opacity:.8}
+
+
+/* UF owner-reviewed purchase request form */
+.purchase-request-form{margin:1.8rem 0 1.2rem;padding:1.4rem;background:linear-gradient(135deg,rgba(19,39,65,.92),rgba(12,23,39,.9));border:1px solid rgba(85,216,255,.2);border-radius:14px}
+.purchase-request-form label{display:grid;gap:.45rem;color:#d8e7f7;font-size:12px;font-weight:700}
+.request-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.request-field-wide{grid-column:1/-1}
+.purchase-request-form input,.purchase-request-form textarea{width:100%;min-width:0;padding:12px 13px;border-radius:7px;border:1px solid #334c68;background:#091322;color:#f4f7ff;font:inherit;font-size:13px;outline:none}
+.purchase-request-form input:focus,.purchase-request-form textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 3px #55d8ff18}
+.purchase-request-form textarea{resize:vertical;line-height:1.6}
+.request-submit-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:1.15rem}
+.request-submit-row button:disabled{opacity:.55;cursor:wait}
+.request-form-note,.request-status{font-size:12px;color:#9ba8bc}
+.request-status{margin:.9rem 0 0;overflow-wrap:anywhere}
+.request-status-success{color:#76e4bf}
+.request-status-error{color:#ff9d9d}
+.request-honeypot{position:absolute!important;left:-10000px!important;top:auto!important;width:1px!important;height:1px!important;overflow:hidden!important}
+@media(max-width:650px){.request-field-grid{grid-template-columns:1fr}.request-field-wide{grid-column:auto}.purchase-request-form{padding:1rem}}
