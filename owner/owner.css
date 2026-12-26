@@ -38,3 +38,11 @@ th,td{vertical-align:top}
 #issued-purchase-key{overflow-wrap:anywhere}
 #issued-purchase-key code{display:inline-block;max-width:100%;overflow-wrap:anywhere;color:#72e5ff}
 #purchase-requests a{color:#72dfff;text-decoration:underline;font-size:.82rem}
+
+
+/* Owner-controlled license termination message */
+.license-owner-controls{display:grid;gap:.55rem;min-width:230px}
+.revoke-reason-label{display:grid;gap:.35rem;color:#b9c9df;font-size:.78rem;line-height:1.4}
+.revoke-reason-label textarea{width:100%;min-width:220px;min-height:72px;resize:vertical;background:#061329;color:#eef7ff;border:1px solid #42617e;border-radius:8px;padding:.65rem;font:inherit}
+.revoke-reason-label textarea:focus{outline:1px solid #00d9ff;border-color:#00d9ff}
+.revocation-note{display:block;max-width:320px;white-space:normal;overflow-wrap:anywhere;color:#ffb4bd;margin-top:.4rem;line-height:1.4}
