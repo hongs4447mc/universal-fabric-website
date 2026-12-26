@@ -211,7 +211,7 @@ $("license-ips").onclick=async e=>{
     reason=row?.querySelector("[data-revoke-reason-for]")?.value.trim()||"";
     if(!reason)throw Error("Write the termination message in the box beside this license first.");
     if(reason.length>1000)throw Error("The termination message must be 1,000 characters or fewer.");
-    if(!confirm("Terminate this UF license? The server should show this message at its next successful license check:\\n\\n"+reason))return;
+    if(!confirm("Terminate this UF license? The server should show this message at its next successful license check:\n\n"+reason))return;
    }
    if(status==="active"&&!confirm("Re-enable this license? Its IP allowlist will stay the same. The previous reason remains in the audit history."))return;
    await api("POST",{action:"set-license-status",id:toggleAccess,status,reason});
