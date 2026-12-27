@@ -1,8 +1,6 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
 const SUPABASE_URL = "https://lqkpqmhlfpjljrvbfrtv.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_rf6y3iO5sgz6Eo-vLfshFQ_iN3L4kZx";
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const supabase = window.__ufOwnerSupabase;
 const $ = id => document.getElementById(id);
 const state = { servers: [], selected: null, timer: null, loading: false };
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
@@ -102,11 +100,13 @@ async function loadDetails() {
     $("rc-console-output").textContent = lines.map(line => "[" + time(line.at) + "] " + line.text).join("\n") || "No console output has been received yet.";
     $("rc-console-output").scrollTop = $("rc-console-output").scrollHeight;
     const history = commands.commands || [];
-    $("rc-command-history").innerHTML = history.length ? history.map(command =>
-      '<div class="rc-command-entry"><code>' + esc(command.command) + '</code><span class="rc-command-state">' +
-      (command.done ? "DELIVERED" : "QUEUED") + '</span><small>Sent by ' + esc(command.sent_by) +
-      ' · ' + esc(time(command.created_at)) + '</small><small>Expires ' + esc(time(command.expires_at)) + '</small></div>'
-    ).join("") : '<p class="muted">No commands have been sent to this server.</p>';
+    $("rc-command-history").innerHTML = history.length ? history.map(command => {
+      const expired = !command.done && new Date(command.expires_at).getTime() <= Date.now();
+      const status = expired ? "EXPIRED" : (command.done ? "DELIVERED" : "QUEUED");
+      return '<div class="rc-command-entry"><code>' + esc(command.command) + '</code><span class="rc-command-state">' +
+        status + '</span><small>Sent by ' + esc(command.sent_by) +
+        ' · ' + esc(time(command.created_at)) + '</small><small>Expires ' + esc(time(command.expires_at)) + '</small></div>';
+    }).join("") : '<p class="muted">No commands have been sent to this server.</p>';
   } catch (error) {
     message("rc-error", error.message);
   }
@@ -121,10 +121,10 @@ async function refresh() {
     state.servers = result.servers || [];
     if (state.selected && !state.servers.some(server => server.server_id === state.selected)) state.selected = null;
     if (!state.selected && state.servers.length) state.selected = state.servers[0].server_id;
+    message("rc-error", "");
     renderServers();
     renderSelected(state.servers.find(server => server.server_id === state.selected));
     await loadDetails();
-    message("rc-error", "");
     message("rc-connection-state", state.servers.length ? "SERVERS " + state.servers.length : "NO SERVERS");
   } catch (error) {
     message("rc-error", error.message);
