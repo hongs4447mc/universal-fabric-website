@@ -56,7 +56,8 @@ $("license-ips").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const statusNote=x.status==="revoked"&&reason?'<small class="revocation-note">'+esc(reason)+'</small>':"";
  const terminateField=disabled?"":'<label class="revoke-reason-label">Message shown in the server console if UF is terminated<textarea rows="3" maxlength="1000" data-revoke-reason-for="'+esc(x.id)+'" placeholder="Write why this UF license is being terminated."></textarea></label>';
  const toggle=x.status==="expired"?"":'<button class="button '+(disabled?'button-secondary':'button-danger')+'" data-toggle-access="'+esc(x.id)+'" data-next-status="'+(disabled?'active':'revoked')+'">'+(disabled?'Re-enable JAR':'Terminate JAR')+'</button>';
- const controls='<div class="license-owner-controls"><button class="button button-secondary" data-ip="'+esc(x.id)+'">Change IP</button>'+terminateField+toggle+'</div>';
+ const currentIp=(x.ips||[]).map(row=>row.ip).find(Boolean)||"";
+ const controls='<div class="license-owner-controls"><form class="ip-change-form" data-ip-form="'+esc(x.id)+'"><label class="ip-change-label">Registered public server IP<input type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="45" data-ip-input-for="'+esc(x.id)+'" value="'+esc(currentIp)+'" placeholder="Enter IPv4 or IPv6 address" required></label><button type="button" class="button button-secondary" data-save-ip="'+esc(x.id)+'">Save IP</button></form><small class="muted">Owner-only change · one public IP · 48-hour cooldown</small>'+terminateField+toggle+'</div>';
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td><code>'+esc(x.key_prefix)+'…</code></td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(disabled?'is-disabled':'is-active')+'">'+statusLabel+'</span>'+statusNote+'</td><td>'+controls+'</td></tr>';
 }).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
 const requests=d.purchase_requests||[];
@@ -190,9 +191,19 @@ $("licenses").onclick=async e=>{
 $("license-ips").onclick=async e=>{
  const button=e.target.closest("button");
  if(!button)return;
- const {ip,toggleAccess,hideKey}=button.dataset;
+ const {ip,saveIp,toggleAccess,hideKey}=button.dataset;
  try{
   if(hideKey){await render();return;}
+  if(saveIp){
+   const field=button.closest("tr")?.querySelector("[data-ip-input-for]");
+   const value=field?.value.trim()||"";
+   if(!isIpAddress(value))throw Error("Enter one globally routable public IPv4 or IPv6 address.");
+   if(!confirm("Change this license's registered server IP to "+value+"? The owner-only 48-hour cooldown will apply."))return;
+   button.disabled=true;button.textContent="Saving…";
+   $("app-error").textContent="";
+   await api("POST",{action:"set-license-ips",id:saveIp,ips:[value]});
+   await render();return;
+  }
   if(ip){
    const row=button.closest("tr");
    const current=row.querySelector(".ip-cell").innerText.replace("No IP registered yet","");
