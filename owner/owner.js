@@ -65,7 +65,7 @@ try{const d=await api();show("app",true);$("owner-label").textContent="Signed in
 const showHidden=$("show-hidden")?.checked===true;const visibleLicenses=d.licenses.filter(x=>showHidden?!!x.hidden_at:!x.hidden_at);$("licenses").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const expires=x.expires_at?new Date(x.expires_at).toLocaleString():"Never";
  const payment=(Number(x.purchase_amount_cents||0)/100).toLocaleString(undefined,{style:"currency",currency:x.currency||"USD"});
- const resend=x.purchase_email_status==="failed"?'<button class="button button-secondary" data-resend="'+esc(x.id)+'">Resend email</button> <button class="button button-secondary" data-test-resend="'+esc(x.id)+'">Test to owner inbox</button>':"";
+ const resend=["failed","not_sent"].includes(x.purchase_email_status)?'<button class="button button-secondary" data-resend="'+esc(x.id)+'">Resend email</button> <button class="button button-secondary" data-test-resend="'+esc(x.id)+'">Test to owner inbox</button>':"";
  const visibility='<button class="button button-secondary" data-hide-license="' +esc(x.id)+'" data-hidden-next="'+(x.hidden_at?"false":"true")+'">'+(x.hidden_at?"Unhide":"Hide")+'</button>';
  const actions='<div class="action-row">'+visibility+resend+'<button class="button button-secondary" data-edit="'+esc(x.id)+'" data-current-name="'+esc(x.customer_name||"")+'" data-current-email="'+esc(x.customer_email||"")+'" data-current-notes="'+esc(x.notes||"")+'" data-current-paid="'+esc(x.purchase_amount_cents||0)+'" data-current-expiry="'+esc(x.expires_at||"")+'">Edit details</button></div>';
  const key='<span class="key-preview"><code>'+esc(x.key_prefix)+'…</code> <button class="text-button" data-key="'+esc(x.id)+'">Reveal</button></span>';
