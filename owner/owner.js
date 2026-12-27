@@ -86,7 +86,7 @@ $("license-ips").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const terminateField=disabled?"":'<label class="revoke-reason-label">Message shown in the server console if UF is terminated<textarea rows="3" maxlength="1000" data-revoke-reason-for="'+esc(x.id)+'" placeholder="Write why this UF license is being terminated."></textarea></label>';
  const toggle=x.status==="expired"?"":'<button class="button '+(disabled?'button-secondary':'button-danger')+'" data-toggle-access="'+esc(x.id)+'" data-next-status="'+(disabled?'active':'revoked')+'">'+(disabled?'Re-enable JAR':'Terminate JAR')+'</button>';
  const currentIp=(x.ips||[]).map(row=>row.ip).find(Boolean)||"";
- const controls='<div class="license-owner-controls"><div class="ip-change-form" data-ip-form="'+esc(x.id)+'"><label class="ip-change-label">Registered public server IP<input type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="45" data-ip-input-for="'+esc(x.id)+'" value="'+esc(currentIp)+'" placeholder="Enter IPv4 or IPv6 address" required></label><button type="button" class="button button-secondary" data-save-ip="'+esc(x.id)+'">Save IP</button></div><small class="muted">Owner-only change · one public IP · 48-hour cooldown</small>'+terminateField+toggle+'</div>';
+ const controls='<div class="license-owner-controls"><small data-ip-change-at="'+esc(x.ip_change_authorized_at||"")+'" hidden></small><div class="ip-change-form" data-ip-form="'+esc(x.id)+'"><label class="ip-change-label">Registered public server IP<input type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="320" data-ip-input-for="'+esc(x.id)+'" value="'+esc(currentIp)+'" placeholder="Enter IPv4 or IPv6 address" required></label><button type="button" class="button button-secondary" data-save-ip="'+esc(x.id)+'">Save IP</button></div><small class="muted">Owner-only change · one public IP</small>'+terminateField+toggle+'</div>';
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td><code>'+esc(x.key_prefix)+'…</code></td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(disabled?'is-disabled':'is-active')+'">'+statusLabel+'</span>'+statusNote+'</td><td>'+controls+'</td></tr>';
 }).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
 const requests=d.purchase_requests||[];
@@ -230,10 +230,17 @@ $("license-ips").onclick=async e=>{
    if(!resolved)return;
    const value=resolved.ip;
    const detail=resolved.source==="numeric IP"?"":"\\n\\nResolved "+entered+" to "+value+". The port is not part of the IP address.";
-   if(!confirm("Change this license's registered server IP to "+value+"?"+detail+"\\n\\nThe owner-only 48-hour cooldown will apply."))return;
+   const row=button.closest("tr");
+   const lastChangeText=row?.querySelector("[data-ip-change-at]")?.dataset.ipChangeAt||"";
+   const lastChange=lastChangeText?new Date(lastChangeText).getTime():0;
+   const early=!!lastChange&&Date.now()-lastChange<48*60*60*1000;
+   const promptText=early
+    ?"48 hours have not passed since the last IP change. Do you still want to change the IP to "+value+"?"+detail
+    :"Change this license's registered server IP to "+value+"?"+detail;
+   if(!confirm(promptText))return;
    button.disabled=true;button.textContent="Saving…";
    $("app-error").textContent="";
-   await api("POST",{action:"set-license-ips",id:saveIp,ips:[value]});
+   await api("POST",{action:"set-license-ips",id:saveIp,ips:[value],confirm_early_change:early});
    await render();return;
   }
   if(ip){
