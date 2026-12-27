@@ -281,13 +281,16 @@ Deno.serve(async req => {
       } else if (action === "sync") {
         const mc = String(body.mc ?? "").slice(0, 80) || null;
         const uf = String(body.uf ?? "").slice(0, 80) || null;
-        const { error } = await db.from("uf_rc_servers").update({
+        const { data: refreshed, error } = await db.from("uf_rc_servers").update({
           mc,
           uf,
           online: true,
           last_seen: nowIso(),
-        }).eq("server_id", serverId).eq("revoked", false);
+        }).eq("server_id", serverId).eq("revoked", false).select("server_id").maybeSingle();
         if (error) throw error;
+        if (!refreshed) {
+          return response(req, { ok: false, revoked: true, error: "Remote Console access was revoked by the UF owner." });
+        }
       }
 
       // The JAR batches console output and command acknowledgements into each sync.
