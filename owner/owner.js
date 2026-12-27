@@ -8,33 +8,26 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let session=null;
 async function api(method="GET",body){const {data:{session:s}}=await supabase.auth.getSession();if(!s)throw Error("Please sign in again.");const res=await fetch(SUPABASE_URL+"/functions/v1/uf-owner",{method,headers:{Authorization:"Bearer "+s.access_token,apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await res.json();if(!res.ok){const err=Error(data.error||"Request failed");err.data=data;throw err;}return data;}
 function error(id,e){$(id).textContent=e?.message||String(e);}
-function licenseIps(license){const values=(Array.isArray(license?.ips)?license.ips:[]).map(row=>typeof row?.ip==="string"?row.ip.trim():"").filter(Boolean);const legacy=typeof license?.server_ip==="string"?license.server_ip.trim():"";if(!values.length&&legacy)values.push(legacy);return [...new Set(values.map(value=>value.toLowerCase()))];}
+function licenseEndpoints(license){const values=(Array.isArray(license?.ips)?license.ips:[]).map(row=>({ip:typeof row?.ip==="string"?row.ip.trim():"",port:Number(row?.port)||25565})).filter(row=>row.ip);const legacy=typeof license?.server_ip==="string"?license.server_ip.trim():"";if(!values.length&&legacy)values.push({ip:legacy,port:25565});return values.map(row=>({ip:row.ip.toLowerCase(),port:row.port,key:row.ip.toLowerCase()+"|"+row.port}));}
+function formatEndpoint(ip,port){return (ip.includes(":")?"["+ip+"]":ip)+":"+port;}
 async function resolveServerAddress(value){
  const raw=String(value||"").trim();
- if(isIpAddress(raw))return {ip:raw,source:"numeric IP"};
- if(!raw||raw.length>320||/[\s,;\/\?#@]/.test(raw))throw Error("Enter a public IP or a hostname with an optional port, such as n-dal-1.folium.host:25711.");
- let parsed;
- try{parsed=new URL("http://"+raw);}catch{throw Error("That hostname or host:port is not valid.");}
- if(parsed.username||parsed.password||parsed.pathname!=="/"||parsed.search||parsed.hash||!parsed.hostname)throw Error("Enter only a hostname and optional port, with no path or credentials.");
- if(parsed.port&&(!/^\d+$/.test(parsed.port)||Number(parsed.port)<1||Number(parsed.port)>65535))throw Error("The port must be between 1 and 65535.");
- const host=parsed.hostname.toLowerCase().replace(/\.$/,"");
+ if(isIpAddress(raw))return {ip:raw,port:25565,source:"numeric IP"};
+ if(!raw||raw.length>320||/[\\s,;\\/\\?#@]/.test(raw))throw Error("Enter a public IP or hostname with an optional port, such as 38.92.48.107:25566.");
+ let parsed;try{parsed=new URL("http://"+raw);}catch{throw Error("That hostname or host:port is not valid.");}
+ if(parsed.username||parsed.password||parsed.pathname!=="/"||parsed.search||parsed.hash||!parsed.hostname)throw Error("Enter only a hostname and optional port.");
+ const port=parsed.port?Number(parsed.port):25565;
+ if(!Number.isInteger(port)||port<1||port>65535)throw Error("The port must be between 1 and 65535.");
+ const parsedHost=parsed.hostname.replace(/^\\[|\\]$/g,"").toLowerCase();
+ if(isIpAddress(parsedHost))return {ip:parsedHost,port,source:"numeric IP"};
+ const host=parsedHost.replace(/\\.$/,"");
  if(host.length>253||!host.includes(".")||host.split(".").some(label=>!label||label.length>63||! /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)))throw Error("Enter a valid DNS hostname, such as n-dal-1.folium.host:25711.");
  for(const type of ["A","AAAA"]){
   const response=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{accept:"application/dns-json"},cache:"no-store"});
   if(!response.ok)throw Error("DNS lookup failed. Please try again.");
   const data=await response.json();
   const answers=(data.Answer||[]).filter(x=>x.type===(type==="A"?1:28)).map(x=>x.data).filter(isIpAddress);
-  if(answers.length){
-   const unique=[...new Set(answers)];
-   if(unique.length>1){
-    const choice=prompt("The hostname resolved to multiple public IP addresses:\n"+unique.map((ip,i)=>(i+1)+". "+ip).join("\n")+"\n\nEnter the number to use:", "1");
-    const index=Number(choice)-1;
-    if(choice===null)return null;
-    if(!Number.isInteger(index)||index<0||index>=unique.length)throw Error("Choose one of the listed IP addresses.");
-    return {ip:unique[index],source:host};
-   }
-   return {ip:unique[0],source:host};
-  }
+  if(answers.length){const unique=[...new Set(answers)];if(unique.length>1){const choice=prompt("The hostname resolved to multiple public IP addresses:\\n"+unique.map((ip,i)=>(i+1)+". "+ip).join("\\n")+"\\n\\nEnter the number to use:","1");const index=Number(choice)-1;if(choice===null)return null;if(!Number.isInteger(index)||index<0||index>=unique.length)throw Error("Choose one of the listed IP addresses.");return {ip:unique[index],port,source:host};}return {ip:unique[0],port,source:host};}
  }
  throw Error("No globally routable IPv4 or IPv6 address was found for "+host+".");
 }
@@ -75,12 +68,12 @@ const showHidden=$("show-hidden")?.checked===true;const visibleLicenses=d.licens
 }).join(""):'<tr><td colspan="6">No licenses yet.</td></tr>';
 
 $("license-ips").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
- const registeredIps=(Array.isArray(x.ips)?x.ips:[]).map(row=>typeof row?.ip==="string"?row.ip.trim():"").filter(Boolean);
+ const registeredEndpoints=(Array.isArray(x.ips)?x.ips:[]).map(row=>({ip:typeof row?.ip==="string"?row.ip.trim():"",port:Number(row?.port)||25565})).filter(row=>row.ip);
  const legacyIp=typeof x.server_ip==="string"?x.server_ip.trim():"";
- if(!registeredIps.length&&legacyIp)registeredIps.push(legacyIp);
+ if(!registeredEndpoints.length&&legacyIp)registeredEndpoints.push({ip:legacyIp,port:25565});
  const addressOnFile=typeof x.server_address==="string"?x.server_address.trim():"";
- const ips=registeredIps.length
-  ?registeredIps.map(ip=>'<code class="ip-value">'+esc(ip)+'</code>').join("<br>")
+ const ips=registeredEndpoints.length
+  ?registeredEndpoints.map(endpoint=>'<code class="ip-value">'+esc(formatEndpoint(endpoint.ip,endpoint.port))+'</code>').join("<br>")
   :'<span class="muted ip-unregistered">No public IP registered</span>'+(addressOnFile?'<small class="muted ip-address-note">Address on file, not registered: <code>'+esc(addressOnFile)+'</code></small>':"");
  const disabled=x.status!=="active";
  const reason=typeof x.revocation_reason==="string"?x.revocation_reason:"";
@@ -88,8 +81,8 @@ $("license-ips").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const statusNote=x.status==="revoked"&&reason?'<small class="revocation-note">'+esc(reason)+'</small>':"";
  const terminateField=disabled?"":'<label class="revoke-reason-label">Message shown in the server console if UF is terminated<textarea rows="3" maxlength="1000" data-revoke-reason-for="'+esc(x.id)+'" placeholder="Write why this UF license is being terminated."></textarea></label>';
  const toggle=x.status==="expired"?"":'<button class="button '+(disabled?'button-secondary':'button-danger')+'" data-toggle-access="'+esc(x.id)+'" data-next-status="'+(disabled?'active':'revoked')+'">'+(disabled?'Reactivate license':'Terminate license')+'</button>';
- const currentIp=registeredIps[0]||""; const shownAddress=currentIp||addressOnFile;
- const controls='<div class="license-owner-controls"><small data-ip-change-at="'+esc(x.ip_change_authorized_at||"")+'" hidden></small><div class="ip-change-form" data-ip-form="'+esc(x.id)+'"><label class="ip-change-label">Public IP to register or change<input type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="320" data-ip-input-for="'+esc(x.id)+'" value="'+esc(shownAddress)+'" placeholder="hostname:port or public IP" required></label><button type="button" class="button button-secondary" data-save-ip="'+esc(x.id)+'">Save IP</button></div><small class="muted">Owner-only · exactly one public IP per license</small>'+terminateField+toggle+'</div>';
+ const currentEndpoint=registeredEndpoints[0]; const shownAddress=currentEndpoint?formatEndpoint(currentEndpoint.ip,currentEndpoint.port):addressOnFile;
+ const controls='<div class="license-owner-controls"><small data-ip-change-at="'+esc(x.ip_change_authorized_at||"")+'" hidden></small><div class="ip-change-form" data-ip-form="'+esc(x.id)+'"><label class="ip-change-label">Public IP to register or change<input type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="320" data-ip-input-for="'+esc(x.id)+'" value="'+esc(shownAddress)+'" placeholder="hostname:port or public IP" required></label><button type="button" class="button button-secondary" data-save-ip="'+esc(x.id)+'">Save IP</button></div><small class="muted">Owner-only · one endpoint per license · shared IPs allowed on different ports</small>'+terminateField+toggle+'</div>';
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td><code>'+esc(x.key_prefix)+'…</code></td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(disabled?'is-disabled':'is-active')+'">'+statusLabel+'</span>'+statusNote+'</td><td>'+controls+'</td></tr>';
 }).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
 const requests=d.purchase_requests||[];
@@ -137,7 +130,7 @@ $("create-license").onsubmit=async e=>{
   const expiryText=String(f.get("expires_at")||"").trim();
   let expiresAt=null;
   if(expiryText){const d=new Date(expiryText+"T23:59:59");if(Number.isNaN(d.getTime())||d.getTime()<=Date.now())throw Error("Choose a future expiration date.");expiresAt=d.toISOString();}
-  const result=await api("POST",{action:"create-license",payment_verified:f.get("payment_verified")==="on",customer_name:f.get("customer_name"),customer_email:f.get("customer_email"),purchase_amount_cents:Math.round(Number(f.get("purchase_amount"))*100),server_address:serverAddress,initial_ips:[resolved.ip],expires_at:expiresAt,notes:f.get("notes")});
+  const result=await api("POST",{action:"create-license",payment_verified:f.get("payment_verified")==="on",customer_name:f.get("customer_name"),customer_email:f.get("customer_email"),purchase_amount_cents:Math.round(Number(f.get("purchase_amount"))*100),server_address:serverAddress,initial_ips:[resolved.ip],initial_port:resolved.port,expires_at:expiresAt,notes:f.get("notes")});
   $("new-key").classList.remove("hidden");$("key-value").textContent=result.key;
   status.textContent="License created. Email accepted for "+result.customer_email+".";
   form.reset();await render();
@@ -175,9 +168,13 @@ $("purchase-requests").onclick=async e=>{
   }
   if(issuePaid){
    if(!confirm("Have you independently verified that the payment has fully cleared in your payment provider or bank? Only continue after the funds have cleared. This will create one licence bound to one public IP."))return;
-   const ip=prompt("Enter the customer's one public server IPv4 or IPv6 address:");
+   const ip=prompt("Enter the customer's public server IPv4 or IPv6 address:");
    if(ip===null)return;
    if(!isIpAddress(ip))throw Error("Enter one globally routable public IPv4 or IPv6 address. Private, loopback, reserved and documentation addresses are rejected.");
+   const portText=prompt("Enter the Minecraft server port (server.properties: server-port):","25565");
+   if(portText===null)return;
+   const serverPort=Number(portText);
+   if(!Number.isInteger(serverPort)||serverPort<1||serverPort>65535)throw Error("Enter a server port from 1 to 65535.");
    const stable=window.__UF_STABLE_RELEASES||[];
    if(!stable.length)throw Error("Publish a tested stable UF JAR before issuing a paid licence.");
    let releaseVersion=stable.length===1?stable[0].version:prompt("Choose a published stable release:\n"+stable.map(x=>x.version+" (MC "+x.minecraft_version+")").join("\n"),stable[0].version);
@@ -190,7 +187,7 @@ $("purchase-requests").onclick=async e=>{
    let expiresAt=null;
    if(expiryText.trim()){const date=new Date(expiryText.trim()+"T23:59:59");if(Number.isNaN(date.getTime())||date.getTime()<=Date.now())throw Error("Enter a future expiration date.");expiresAt=date.toISOString();}
    button.disabled=true;button.textContent="Issuing…";
-   const result=await api("POST",{action:"issue-paid-purchase",id:issuePaid,server_ip:ip.trim(),release_version:releaseVersion,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
+   const result=await api("POST",{action:"issue-paid-purchase",id:issuePaid,server_ip:ip.trim(),server_port:serverPort,release_version:releaseVersion,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
    await render();
    const box=$("issued-purchase-key");box.classList.remove("hidden");
    box.innerHTML='<strong>Licence issued after payment verification</strong><p class="muted">Customer: '+esc(result.customer_email)+' · Release: '+esc(result.release_version)+' · IP: '+esc(result.server_ip)+'</p><div class="copy-row"><code id="issued-purchase-key-value">'+esc(result.key)+'</code><button type="button" class="button button-secondary" id="copy-issued-purchase-key">Copy key</button></div><p class="muted">Send this key to the customer through your support channel. They can use the secure UF download page; the JAR download URL expires after 90 seconds.</p>';
@@ -262,20 +259,23 @@ $("license-ips").onclick=async e=>{
    const resolved=await resolveServerAddress(entered);
    if(!resolved)return;
    const value=resolved.ip;
-   const conflict=(window.__UF_LICENSES||[]).find(other=>other.id!==saveIp&&licenseIps(other).includes(value.toLowerCase()));
-   if(conflict){const owner=conflict.customer_name||conflict.customer_email||"another license";const prefix=conflict.key_prefix?" (license "+conflict.key_prefix+"…)":"";throw Error("This IP is already registered to "+owner+prefix+". A public IP can belong to only one license. Keep it on that license or enter a different IP. No changes were made.");}
-   const detail=resolved.source==="numeric IP"?"":"\\n\\nResolved "+entered+" to "+value+". The port is not part of the IP address.";
+   const endpointKey=value.toLowerCase()+"|"+resolved.port;
+   const conflict=(window.__UF_LICENSES||[]).find(other=>other.id!==saveIp&&licenseEndpoints(other).some(endpoint=>endpoint.key===endpointKey));
+   if(conflict){const owner=conflict.customer_name||conflict.customer_email||"another license";const prefix=conflict.key_prefix?" (license "+conflict.key_prefix+"…)":"";throw Error("Endpoint "+formatEndpoint(value,resolved.port)+" is already registered to "+owner+prefix+". The same public IP can be shared when each server uses a different port. No changes were made.");}
+   const detail=resolved.source==="numeric IP"?"":"\\n\\nResolved "+entered+" to "+value+".";
    const row=button.closest("tr");
    const lastChangeText=row?.querySelector("[data-ip-change-at]")?.dataset.ipChangeAt||"";
    const lastChange=lastChangeText?new Date(lastChangeText).getTime():0;
-   const early=!!lastChange&&Date.now()-lastChange<48*60*60*1000;
+   const currentEndpoint=licenseEndpoints((window.__UF_LICENSES||[]).find(item=>item.id===saveIp)||{})[0];
+   const ipChanged=!currentEndpoint||currentEndpoint.ip!==value.toLowerCase();
+   const early=ipChanged&&!!lastChange&&Date.now()-lastChange<48*60*60*1000;
    const promptText=early
-    ?"48 hours have not passed since the last IP change. Do you still want to change the IP to "+value+"?"+detail
-    :"Change this license's registered server IP to "+value+"?"+detail;
+    ?"48 hours have not passed since the last IP change. Do you still want to change the endpoint to "+formatEndpoint(value,resolved.port)+"?"+detail
+    :"Change this license's registered endpoint to "+formatEndpoint(value,resolved.port)+"?"+detail;
    if(!confirm(promptText))return;
    button.disabled=true;button.textContent="Saving…";
    $("app-error").textContent="";
-   await api("POST",{action:"set-license-ips",id:saveIp,ips:[value],server_address:entered,confirm_early_change:early});
+   await api("POST",{action:"set-license-ips",id:saveIp,ips:[value],server_port:resolved.port,server_address:entered,confirm_early_change:early});
    await render();return;
   }
   if(ip){
