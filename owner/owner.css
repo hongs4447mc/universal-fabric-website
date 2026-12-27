@@ -60,3 +60,17 @@ th,td{vertical-align:top}
 .payment-confirm{display:flex!important;align-items:center;grid-column:1/-1}
 .payment-confirm span{display:flex;align-items:center;gap:.65rem}
 #purchase-submit{grid-column:1/-1}
+
+/* Owner dashboard section tabs */
+.dashboard-tabs{display:flex;gap:.55rem;flex-wrap:wrap;margin:1.25rem 0 1rem;padding:.35rem;border:1px solid rgba(0,217,255,.18);border-radius:12px;background:rgba(4,17,36,.72)}
+.dashboard-tab{appearance:none;border:1px solid transparent;border-radius:8px;padding:.72rem 1rem;background:transparent;color:#9db0ca;font:inherit;font-weight:700;cursor:pointer}
+.dashboard-tab:hover{color:#e8faff;background:rgba(0,217,255,.07)}
+.dashboard-tab.is-selected{color:#dffaff;background:rgba(0,217,255,.13);border-color:rgba(0,217,255,.42);box-shadow:inset 0 0 18px rgba(0,217,255,.05)}
+.dashboard-tab:focus-visible{outline:2px solid #00d9ff;outline-offset:2px}
+.remote-console-placeholder{min-height:380px}
+.remote-console-empty{max-width:720px;margin:2.5rem auto;padding:2rem;border:1px dashed rgba(0,217,255,.3);border-radius:14px;background:rgba(3,15,32,.48)}
+.remote-console-empty h3{margin:.4rem 0}
+.remote-console-empty ul{padding-left:1.25rem;color:#b9c9df;line-height:1.9}
+.remote-console-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:rgba(0,217,255,.1);color:#00d9ff;font-size:1.5rem}
+.remote-console-note{padding:.85rem 1rem;border-left:3px solid #00d9ff;background:rgba(0,217,255,.06);color:#a9dced;line-height:1.55}
+@media(max-width:600px){.dashboard-tabs{display:grid;grid-template-columns:1fr 1fr}.dashboard-tab{padding:.7rem .5rem}.remote-console-empty{padding:1.25rem;margin:1.25rem auto}}
