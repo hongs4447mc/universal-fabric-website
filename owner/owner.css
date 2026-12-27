@@ -42,6 +42,12 @@ th,td{vertical-align:top}
 
 /* Owner-controlled license termination message */
 .license-owner-controls{display:grid;gap:.55rem;min-width:230px}
+.ip-change-form{display:grid;grid-template-columns:minmax(150px,1fr) auto;gap:.5rem;align-items:end}
+.ip-change-label{display:grid;gap:.35rem;color:#b9c9df;font-size:.78rem;line-height:1.4}
+.ip-change-label input{width:100%;min-width:0;background:#061329;color:#eef7ff;border:1px solid #42617e;border-radius:8px;padding:.65rem;font:inherit;font-family:ui-monospace,monospace}
+.ip-change-label input:focus{outline:1px solid #00d9ff;border-color:#00d9ff}
+#license-ips .ip-change-form button{font-size:.78rem;padding:.55rem .65rem}
+@media(max-width:700px){.ip-change-form{grid-template-columns:1fr}.ip-change-form button{width:100%}}
 .revoke-reason-label{display:grid;gap:.35rem;color:#b9c9df;font-size:.78rem;line-height:1.4}
 .revoke-reason-label textarea{width:100%;min-width:220px;min-height:72px;resize:vertical;background:#061329;color:#eef7ff;border:1px solid #42617e;border-radius:8px;padding:.65rem;font:inherit}
 .revoke-reason-label textarea:focus{outline:1px solid #00d9ff;border-color:#00d9ff}
