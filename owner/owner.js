@@ -8,6 +8,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let session=null;
 async function api(method="GET",body){const {data:{session:s}}=await supabase.auth.getSession();if(!s)throw Error("Please sign in again.");const res=await fetch(SUPABASE_URL+"/functions/v1/uf-owner",{method,headers:{Authorization:"Bearer "+s.access_token,apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await res.json();if(!res.ok){const err=Error(data.error||"Request failed");err.data=data;throw err;}return data;}
 function error(id,e){$(id).textContent=e?.message||String(e);}
+function licenseIps(license){const values=(Array.isArray(license?.ips)?license.ips:[]).map(row=>typeof row?.ip==="string"?row.ip.trim():"").filter(Boolean);const legacy=typeof license?.server_ip==="string"?license.server_ip.trim():"";if(!values.length&&legacy)values.push(legacy);return [...new Set(values.map(value=>value.toLowerCase()))];}
 async function resolveServerAddress(value){
  const raw=String(value||"").trim();
  if(isIpAddress(raw))return {ip:raw,source:"numeric IP"};
@@ -61,7 +62,7 @@ function isIpAddress(value){
  }catch{return false;}
 }
 async function render(){const {data:{session:s}}=await supabase.auth.getSession();session=s;show("login",!s);show("signout",!!s);show("claim",false);show("app",false);if(!s)return;
-try{const d=await api();show("app",true);$("owner-label").textContent="Signed in: "+(s.user.email||s.user.id);$("license-count").textContent=d.licenses.length;$("active-count").textContent=d.licenses.filter(x=>x.status==="active").length;$("release-count").textContent=d.releases.length;
+try{const d=await api();window.__UF_LICENSES=d.licenses||[];show("app",true);$("owner-label").textContent="Signed in: "+(s.user.email||s.user.id);$("license-count").textContent=d.licenses.length;$("active-count").textContent=d.licenses.filter(x=>x.status==="active").length;$("release-count").textContent=d.releases.length;
 const showHidden=$("show-hidden")?.checked===true;const visibleLicenses=d.licenses.filter(x=>showHidden?!!x.hidden_at:!x.hidden_at);$("licenses").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const expires=x.expires_at?new Date(x.expires_at).toLocaleString():"Never";
  const payment=(Number(x.purchase_amount_cents||0)/100).toLocaleString(undefined,{style:"currency",currency:x.currency||"USD"});
@@ -261,6 +262,8 @@ $("license-ips").onclick=async e=>{
    const resolved=await resolveServerAddress(entered);
    if(!resolved)return;
    const value=resolved.ip;
+   const conflict=(window.__UF_LICENSES||[]).find(other=>other.id!==saveIp&&licenseIps(other).includes(value.toLowerCase()));
+   if(conflict){const owner=conflict.customer_name||conflict.customer_email||"another license";const prefix=conflict.key_prefix?" (license "+conflict.key_prefix+"…)":"";throw Error("This IP is already registered to "+owner+prefix+". A public IP can belong to only one license. Keep it on that license or enter a different IP. No changes were made.");}
    const detail=resolved.source==="numeric IP"?"":"\\n\\nResolved "+entered+" to "+value+". The port is not part of the IP address.";
    const row=button.closest("tr");
    const lastChangeText=row?.querySelector("[data-ip-change-at]")?.dataset.ipChangeAt||"";
@@ -299,7 +302,7 @@ $("license-ips").onclick=async e=>{
    await api("POST",{action:"set-license-status",id:toggleAccess,status,reason});
   }
   await render();
- }catch(x){if(saveIp){button.disabled=false;button.textContent="Save IP";}error("app-error",x);}
+ }catch(x){if(saveIp){button.disabled=false;button.textContent="Save IP";}const message=String(x?.message||x);if(saveIp&&message.includes('uf_license_ips_global_ip_unique'))x.message="This public IP is already registered to another license. A public IP can belong to only one license. No changes were made. Refresh the dashboard to see the current assignment.";error("app-error",x);}
 };
 $("releases").onclick=async e=>{
  const button=e.target.closest("[data-delete-release]");
