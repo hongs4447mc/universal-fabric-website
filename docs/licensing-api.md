@@ -20,13 +20,14 @@ Call the License API over HTTPS with JSON:
 {
   "action": "verify",
   "license_key": "UF-<64 hexadecimal characters>",
-  "event": "startup"
+  "event": "startup",
+  "server_port": 25565
 }
 ```
 
-Allowed events are `startup`, `heartbeat`, and `shutdown`. The API identifies the connecting server through Supabase's Cloudflare-provided `cf-connecting-ip` header. The server must not send an IP address in the request body as a substitute.
+Allowed events are `startup`, `heartbeat`, and `shutdown`. The API identifies the connecting server IP through Supabase's Cloudflare-provided `cf-connecting-ip` header. The server sends its configured Minecraft listening port as `server_port`, read from the server's own `server.properties` (`server-port`).
 
-**The licence must already have exactly one owner-registered public IP address before verification can succeed.** The verification endpoint does not automatically bind a first-use IP. A server connecting from any other address is rejected. Only the owner can replace the registered IP, and the database enforces a 48-hour cooldown between changes. An IP cannot be assigned to multiple licences.
+**The licence must already have exactly one owner-registered server endpoint (public IP + TCP port) before verification can succeed.** A server connecting from any other IP or port is rejected. Multiple licences may share one public IP when their ports differ; the same IP-and-port pair is globally unique. Only the owner can change the endpoint. IP changes (not port-only changes) are subject to the 48-hour cooldown.
 
 For `startup` and `heartbeat`, a successful response includes an Ed25519-signed authorization token valid for 24 hours. The response also instructs the server to recheck after 18,000 seconds (five hours). The shutdown response is a final status acknowledgement and does not issue a new token.
 
@@ -53,6 +54,7 @@ The authorization is a compact JWT signed with Ed25519 (JWS algorithm `EdDSA`). 
 - `aud`: `universal-fabric-server`
 - `sub`: internal licence UUID
 - `server_ip`: IP bound to the licence
+- `server_port`: Minecraft port bound to the licence
 - `event`: check that issued the token
 - `iat` and `exp`: issue and expiration times
 - `jti`: unique token identifier
@@ -70,8 +72,8 @@ The public download page is for existing licence holders only. The customer subm
 - The owner dashboard authenticates with Discord OAuth. The `uf-owner` Edge Function independently verifies the Supabase user and checks `public.uf_owner_users` before every owner action.
 - The owner can approve or decline a new request. Approval requires a supplied HTTPS payment link and a published stable release. The owner sends the link to the customer through the agreed support channel.
 - When the customer says they have paid, the owner records the report as `payment_reported`. This status is not proof of payment.
-- Only after the owner independently verifies that funds have cleared can they issue the licence. The database function locks the request, checks the reported-payment state, requires a published stable release, creates the key hash and Vault secret atomically, records the payment verification, and binds exactly one globally routable public IP.
-- The initial IP is assigned during issuance. Later IP changes go through the existing owner-only IP-change function, which enforces the 48-hour cooldown and global IP uniqueness.
+- Only after the owner independently verifies that funds have cleared can they issue the licence. The database function locks the request, checks the reported-payment state, requires a published stable release, creates the key hash and Vault secret atomically, records the payment verification, and binds exactly one globally routable public IP and Minecraft server port.
+- The initial IP is assigned during issuance. Later IP changes go through the existing owner-only IP-change function, which enforces the 48-hour cooldown and global IP-and-port uniqueness.
 - The direct `create-license` action remains blocked. The paid-request flow cannot issue beta or development releases.
 - The customer receives a key from the owner via the agreed support channel and downloads their assigned JAR through the secure download page. The storage URL is private and expires after 90 seconds.
 
