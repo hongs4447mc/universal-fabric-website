@@ -232,7 +232,7 @@ async function ownerGet(req: Request, url: string, anon: string, db: ReturnType<
   if (action === "servers") {
     const [serversResult, licensesResult, endpointsResult] = await Promise.all([
       db.from("uf_rc_servers").select("server_id,license_id,mc,uf,revoked,online,last_seen").order("last_seen", { ascending: false }),
-      db.from("uf_licenses").select("id,key_prefix,status,customer_name,customer_email"),
+      db.from("uf_licenses").select("id,key_prefix,status,expires_at,customer_name,customer_email"),
       db.from("uf_license_ips").select("license_id,ip,port"),
     ]);
     if (serversResult.error || licensesResult.error || endpointsResult.error) {
@@ -248,8 +248,11 @@ async function ownerGet(req: Request, url: string, anon: string, db: ReturnType<
     const servers = (serversResult.data ?? []).map(row => {
       const license = licenses.get(row.license_id);
       const age = Date.now() - new Date(row.last_seen).getTime();
+      const licenseInactive = !license || license.status !== "active" ||
+        (!!license.expires_at && new Date(license.expires_at).getTime() <= Date.now());
       return {
-        ...row, is_online: !!row.online && age <= 15000,
+        ...row, revoked: !!row.revoked || licenseInactive,
+        is_online: !!row.online && age <= 15000 && !licenseInactive,
         customer_name: license?.customer_name ?? "Unknown customer",
         customer_email: license?.customer_email ?? "",
         key_prefix: license?.key_prefix ?? "",
@@ -289,6 +292,14 @@ async function ownerPost(req: Request, body: Record<string, unknown>, user: { em
     .select("server_id,license_id,revoked,online,last_seen").eq("server_id", serverId).maybeSingle();
   if (serverError) throw serverError;
   if (!server) return out({ error: "Remote Console server not found." }, 404);
+  const { data: license, error: licenseError } = await db.from("uf_licenses")
+    .select("status,expires_at").eq("id", server.license_id).maybeSingle();
+  if (licenseError) throw licenseError;
+  if (!license || license.status !== "active" ||
+      (license.expires_at && new Date(license.expires_at).getTime() <= Date.now())) {
+    await db.from("uf_rc_servers").update({ revoked: true, online: false }).eq("server_id", serverId);
+    return out({ error: "This license is not active. Remote Console access is revoked." }, 409);
+  }
   if (action === "queue-command") {
     if (server.revoked) return out({ error: "Remote Console has been revoked for this server. Re-enable it locally on the server." }, 409);
     const age = Date.now() - new Date(server.last_seen).getTime();
@@ -343,6 +354,7 @@ Deno.serve(async req => {
     }
     const auth = await requireOwner(req, db, url, anon);
     if (auth.response) return auth.response;
+    if (!auth.user) return out({ error: "Sign in required." }, 401);
     return await ownerPost(req, body ?? {}, auth.user, db);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unexpected Remote Console service error.";
