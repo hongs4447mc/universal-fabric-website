@@ -103,7 +103,7 @@ async function loadDetails() {
     const history = commands.commands || [];
     $("rc-command-history").innerHTML = history.length ? history.map(command => {
       const expired = !command.done && new Date(command.expires_at).getTime() <= Date.now();
-      const status = expired ? "EXPIRED" : (command.done ? "DELIVERED" : "QUEUED");
+      const status = expired ? "EXPIRED" : (command.done ? "ACKNOWLEDGED" : "QUEUED");
       return '<div class="rc-command-entry"><code>' + esc(command.command) + '</code><span class="rc-command-state">' +
         status + '</span><small>Sent by ' + esc(command.sent_by) +
         ' · ' + esc(time(command.created_at)) + '</small><small>Expires ' + esc(time(command.expires_at)) + '</small></div>';
