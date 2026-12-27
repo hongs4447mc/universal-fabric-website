@@ -295,6 +295,7 @@ $("releases").onclick=async e=>{
  try{await api("POST",{action:"delete-release",id:button.dataset.deleteRelease});$("upload-status").textContent=`Deleted release ${version}.`;await render();}
  catch(x){error("app-error",x);button.disabled=false;button.textContent="Delete JAR";}
 };
+document.querySelectorAll("[data-dashboard-tab]").forEach(button=>{button.addEventListener("click",()=>{const selected=button.dataset.dashboardTab;document.querySelectorAll("[data-dashboard-tab]").forEach(tab=>{const active=tab===button;tab.classList.toggle("is-selected",active);tab.setAttribute("aria-selected",String(active));});document.querySelectorAll("[data-dashboard-panel]").forEach(panel=>panel.classList.toggle("hidden",panel.dataset.dashboardPanel!==selected));});});
 supabase.auth.onAuthStateChange(()=>render());render();
 $("release-form").onsubmit=async e=>{e.preventDefault();const status=$("upload-status");status.textContent="Preparing secure upload…";const f=new FormData(e.currentTarget),file=f.get("file");try{
  if(!file||!file.name.toLowerCase().endsWith(".jar"))throw Error("Choose a .jar file.");
