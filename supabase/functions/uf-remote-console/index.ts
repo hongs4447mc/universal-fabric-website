@@ -324,7 +324,7 @@ Deno.serve(async req => {
           .eq("server_id", serverId);
         if (error) throw error;
         const { error: pendingError } = await db.from("uf_rc_commands")
-          .update({ done: true })
+          .update({ expires_at: nowIso() })
           .eq("server_id", serverId)
           .eq("done", false);
         if (pendingError) throw pendingError;
@@ -491,7 +491,7 @@ Deno.serve(async req => {
       }).eq("server_id", serverId);
       if (error) throw error;
       const { error: pendingError } = await db.from("uf_rc_commands")
-        .update({ done: true }).eq("server_id", serverId).eq("done", false);
+        .update({ expires_at: nowIso() }).eq("server_id", serverId).eq("done", false);
       if (pendingError) throw pendingError;
       await audit(db, server.license_id, "remote-console-revoked", actor, {
         server_id: serverId,
