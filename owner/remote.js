@@ -71,12 +71,13 @@ function renderSelected(server) {
   $("rc-server-meta").textContent = (server.customer_email || "No customer email") + " · " +
     (server.server_ip || "IP unavailable") + " · Last seen " + time(server.last_seen) + expiry;
   $("rc-revoke").classList.toggle("hidden", !!server.revoked);
-  $("rc-restore").classList.toggle("hidden", !server.revoked);
+  $("rc-revoked-note").classList.toggle("hidden", !server.revoked);
   const canSend = !!server.online && !server.revoked && server.license_status === "active";
   $("rc-command").disabled = !canSend;
   $("rc-send").disabled = !canSend;
   $("rc-command-status").textContent = canSend ? "Connected. Commands are delivered through the UF server agent." :
-    "Commands are disabled while this server is offline, revoked, or its license is inactive.";
+    server.revoked ? "Access revoked. The local server administrator must run remote-console on to create a new registration." :
+    "Commands are disabled while this server is offline or its license is inactive.";
   $("rc-connection-state").textContent = server.online && !server.revoked ? "SERVER " + onlineLabel(server) : onlineLabel(server);
   $("rc-connection-state").classList.toggle("rc-license-warning", server.revoked || server.license_status !== "active");
 }
@@ -174,15 +175,6 @@ $("rc-revoke")?.addEventListener("click", async () => {
   try {
     await request("owner-revoke", { server_id: server.server_id });
     message("rc-error", "Remote Console access revoked.");
-    await refresh();
-  } catch (error) { message("rc-error", error.message); }
-});
-$("rc-restore")?.addEventListener("click", async () => {
-  const server = state.servers.find(item => item.server_id === state.selected);
-  if (!server || !confirm("Restore Remote Console registration for this server? The server still must be enabled locally.")) return;
-  try {
-    await request("owner-restore", { server_id: server.server_id });
-    message("rc-error", "Remote Console access restored. The server must reconnect while enabled locally.");
     await refresh();
   } catch (error) { message("rc-error", error.message); }
 });
