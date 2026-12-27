@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id);
 const show=(id,on)=>$(id).classList.toggle("hidden",!on);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let session=null;
-async function api(method="GET",body){const {data:{session:s}}=await supabase.auth.getSession();if(!s)throw Error("Please sign in again.");const res=await fetch(SUPABASE_URL+"/functions/v1/uf-owner",{method,headers:{Authorization:"Bearer "+s.access_token,apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await res.json();if(!res.ok)throw Error(data.error||"Request failed");return data;}
+async function api(method="GET",body){const {data:{session:s}}=await supabase.auth.getSession();if(!s)throw Error("Please sign in again.");const res=await fetch(SUPABASE_URL+"/functions/v1/uf-owner",{method,headers:{Authorization:"Bearer "+s.access_token,apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await res.json();if(!res.ok){const err=Error(data.error||"Request failed");err.data=data;throw err;}return data;}
 function error(id,e){$(id).textContent=e?.message||String(e);}
 async function resolveServerAddress(value){
  const raw=String(value||"").trim();
@@ -62,10 +62,6 @@ function isIpAddress(value){
 }
 async function render(){const {data:{session:s}}=await supabase.auth.getSession();session=s;show("login",!s);show("signout",!!s);show("claim",false);show("app",false);if(!s)return;
 try{const d=await api();show("app",true);$("owner-label").textContent="Signed in: "+(s.user.email||s.user.id);$("license-count").textContent=d.licenses.length;$("active-count").textContent=d.licenses.filter(x=>x.status==="active").length;$("release-count").textContent=d.releases.length;
-const publishedReleases=d.releases.filter(x=>x.published);
-$("purchase-release").innerHTML='<option value="">Choose a published JAR…</option>'+publishedReleases.map(x=>'<option value="'+esc(x.version)+'">'+esc(x.version)+' · MC '+esc(x.minecraft_version)+' · '+esc(x.channel)+'</option>').join("");
-$("purchase-release").disabled=true;
-$("purchase-submit").disabled=true;
 const showHidden=$("show-hidden")?.checked===true;const visibleLicenses=d.licenses.filter(x=>showHidden?!!x.hidden_at:!x.hidden_at);$("licenses").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
  const expires=x.expires_at?new Date(x.expires_at).toLocaleString():"Never";
  const payment=(Number(x.purchase_amount_cents||0)/100).toLocaleString(undefined,{style:"currency",currency:x.currency||"USD"});
@@ -78,15 +74,15 @@ const showHidden=$("show-hidden")?.checked===true;const visibleLicenses=d.licens
 }).join(""):'<tr><td colspan="6">No licenses yet.</td></tr>';
 
 $("license-ips").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
- const ips=(x.ips||[]).map(row=>row.ip).join("<br>")||'<span class="muted">No IP registered yet</span>';
+ const ips=(x.server_address?'<strong>'+esc(x.server_address)+'</strong><br>':'')+((x.ips||[]).map(row=>esc(row.ip)).join("<br>")||'<span class="muted">No IP registered yet</span>');
  const disabled=x.status!=="active";
  const reason=typeof x.revocation_reason==="string"?x.revocation_reason:"";
  const statusLabel=x.status==="revoked"?"Terminated":(disabled?"Expired":"Enabled");
  const statusNote=x.status==="revoked"&&reason?'<small class="revocation-note">'+esc(reason)+'</small>':"";
  const terminateField=disabled?"":'<label class="revoke-reason-label">Message shown in the server console if UF is terminated<textarea rows="3" maxlength="1000" data-revoke-reason-for="'+esc(x.id)+'" placeholder="Write why this UF license is being terminated."></textarea></label>';
- const toggle=x.status==="expired"?"":'<button class="button '+(disabled?'button-secondary':'button-danger')+'" data-toggle-access="'+esc(x.id)+'" data-next-status="'+(disabled?'active':'revoked')+'">'+(disabled?'Re-enable JAR':'Terminate JAR')+'</button>';
- const currentIp=(x.ips||[]).map(row=>row.ip).find(Boolean)||"";
- const controls='<div class="license-owner-controls"><small data-ip-change-at="'+esc(x.ip_change_authorized_at||"")+'" hidden></small><div class="ip-change-form" data-ip-form="'+esc(x.id)+'"><label class="ip-change-label">Registered public server IP<input type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="320" data-ip-input-for="'+esc(x.id)+'" value="'+esc(currentIp)+'" placeholder="Enter IPv4 or IPv6 address" required></label><button type="button" class="button button-secondary" data-save-ip="'+esc(x.id)+'">Save IP</button></div><small class="muted">Owner-only change · one public IP</small>'+terminateField+toggle+'</div>';
+ const toggle=x.status==="expired"?"":'<button class="button '+(disabled?'button-secondary':'button-danger')+'" data-toggle-access="'+esc(x.id)+'" data-next-status="'+(disabled?'active':'revoked')+'">'+(disabled?'Reactivate license':'Terminate license')+'</button>';
+ const currentIp=(x.ips||[]).map(row=>row.ip).find(Boolean)||""; const shownAddress=x.server_address||currentIp;
+ const controls='<div class="license-owner-controls"><small data-ip-change-at="'+esc(x.ip_change_authorized_at||"")+'" hidden></small><div class="ip-change-form" data-ip-form="'+esc(x.id)+'"><label class="ip-change-label">Registered public server IP<input type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="320" data-ip-input-for="'+esc(x.id)+'" value="'+esc(shownAddress)+'" placeholder="hostname:port or public IP" required></label><button type="button" class="button button-secondary" data-save-ip="'+esc(x.id)+'">Save IP</button></div><small class="muted">Owner-only change · one public IP</small>'+terminateField+toggle+'</div>';
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td><code>'+esc(x.key_prefix)+'…</code></td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(disabled?'is-disabled':'is-active')+'">'+statusLabel+'</span>'+statusNote+'</td><td>'+controls+'</td></tr>';
 }).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
 const requests=d.purchase_requests||[];
@@ -120,9 +116,28 @@ $("signout").onclick=signout;$("claim-signout").onclick=signout;
 $("copy-id").onclick=()=>navigator.clipboard.writeText($("user-id").textContent);
 $("copy-key").onclick=()=>navigator.clipboard.writeText($("key-value").textContent);
 $("refresh").onclick=render;$("show-hidden").onchange=render;
-$("create-license").onsubmit=e=>{
+$("create-license").onsubmit=async e=>{
  e.preventDefault();
- $("purchase-email-message").textContent="New licence issuance is paused during legal review. Existing licences have not been changed.";
+ const form=e.currentTarget,submit=$("purchase-submit"),status=$("purchase-email-message");
+ const f=new FormData(form);
+ try{
+  status.textContent="Resolving server address…";submit.disabled=true;submit.textContent="Checking server…";
+  const serverAddress=String(f.get("server_address")||"").trim();
+  const resolved=await resolveServerAddress(serverAddress);
+  if(!resolved)return;
+  if(!confirm("You confirmed the payment has cleared. Create a license for "+f.get("customer_name")+" ("+f.get("customer_email")+")?\n\nServer: "+serverAddress+"\nResolved IP: "+resolved.ip+"\nAmount received: $"+Number(f.get("purchase_amount")).toFixed(2)+"\n\nThe license key will be emailed to the customer."))return;
+  submit.textContent="Creating license…";status.textContent="Creating license and sending customer email…";
+  const expiryText=String(f.get("expires_at")||"").trim();
+  let expiresAt=null;
+  if(expiryText){const d=new Date(expiryText+"T23:59:59");if(Number.isNaN(d.getTime())||d.getTime()<=Date.now())throw Error("Choose a future expiration date.");expiresAt=d.toISOString();}
+  const result=await api("POST",{action:"create-license",payment_verified:f.get("payment_verified")==="on",customer_name:f.get("customer_name"),customer_email:f.get("customer_email"),purchase_amount_cents:Math.round(Number(f.get("purchase_amount"))*100),server_address:serverAddress,initial_ips:[resolved.ip],expires_at:expiresAt,notes:f.get("notes")});
+  $("new-key").classList.remove("hidden");$("key-value").textContent=result.key;
+  status.textContent="License created. Email accepted for "+result.customer_email+".";
+  form.reset();await render();
+ }catch(x){
+  if(x.data?.key){$("new-key").classList.remove("hidden");$("key-value").textContent=x.data.key;status.textContent="License was created, but email failed. The key is shown here; use Resend email after fixing email delivery.";}
+  error("app-error",x);status.textContent=x.message||String(x);
+ }finally{submit.disabled=false;submit.textContent="Create license and email customer";}
 };
 $("refresh-requests").onclick=render;
 $("purchase-requests").onclick=async e=>{
@@ -205,13 +220,16 @@ $("licenses").onclick=async e=>{
   }
   if(edit){
    const name=prompt("Customer name:",button.dataset.currentName||"");if(name===null)return;
+   const email=prompt("Customer email:",button.dataset.currentEmail||"");if(email===null)return;
+   const notes=prompt("Notes / purchase details:",button.dataset.currentNotes||"");if(notes===null)return;
+   const serverAddress=prompt("Server hostname / IP and port:",button.dataset.currentServer||"");if(serverAddress===null)return;
    const defaultPaid=(Number(button.dataset.currentPaid||0)/100).toFixed(2);
-   const amountText=prompt("Amount paid in USD (example: 14.99):",defaultPaid);if(amountText===null)return;
+   const amountText=prompt("Amount actually received in USD:",defaultPaid);if(amountText===null)return;
    const amount=Number(amountText);if(!Number.isFinite(amount)||amount<0)throw Error("Enter a valid amount in USD.");
    const oldExpiry=button.dataset.currentExpiry||"";
    const expiryText=prompt("Expiration (YYYY-MM-DD), or leave blank for never:",oldExpiry?oldExpiry.slice(0,10):"");if(expiryText===null)return;
    const expiresAt=expiryText?new Date(expiryText+"T23:59:59").toISOString():null;
-   await api("POST",{action:"update-license-details",id:edit,customer_name:name,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
+   await api("POST",{action:"update-license-details",id:edit,customer_name:name,customer_email:email,notes,server_address:serverAddress,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
   }
   await render();
  }catch(x){error("app-error",x);}
@@ -240,7 +258,7 @@ $("license-ips").onclick=async e=>{
    if(!confirm(promptText))return;
    button.disabled=true;button.textContent="Saving…";
    $("app-error").textContent="";
-   await api("POST",{action:"set-license-ips",id:saveIp,ips:[value],confirm_early_change:early});
+   await api("POST",{action:"set-license-ips",id:saveIp,ips:[value],server_address:entered,confirm_early_change:early});
    await render();return;
   }
   if(ip){
