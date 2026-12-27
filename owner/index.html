@@ -31,7 +31,7 @@
   <div id="rc-server-list" class="rc-server-list"><div class="remote-console-empty"><h3>Loading authorized servers…</h3><p class="muted">This list only includes servers that have completed their Remote Console registration.</p></div></div>
   <section id="rc-selected" class="rc-selected hidden">
     <div class="rc-selected-head"><div><h3 id="rc-server-title">Server</h3><p id="rc-server-meta" class="muted"></p></div>
-      <div class="rc-access-actions"><button id="rc-restore" type="button" class="button button-secondary hidden">Restore access</button><button id="rc-revoke" type="button" class="button button-danger">Revoke access</button></div>
+      <div class="rc-access-actions"><button id="rc-revoke" type="button" class="button button-danger">Revoke access</button></div><p id="rc-revoked-note" class="muted hidden">Access was revoked. To reconnect, a server administrator must locally run <code>remote-console on</code>, creating a fresh registration.</p>
     </div>
     <div class="rc-workspace">
       <section class="rc-subpanel"><div class="section-head"><div><h4>Live console output</h4><p class="muted">Newest lines appear at the bottom.</p></div></div><pre id="rc-console-output" class="rc-console-output" aria-live="polite">Select a server to view its output.</pre></section>
@@ -43,4 +43,4 @@
     </div>
   </section>
   <p class="remote-console-note">Remote access remains owner-authorized and auditable. A server administrator can also disable it locally with <code>remote-console off</code>. Revoked servers cannot reconnect until access is restored by the UF owner.</p>
-</section><p id="app-error" class="error" role="alert"></p></section></main><script type="module" src="./owner.js?v=24"></script><script type="module" src="./remote.js?v=2"></script></body></html>
+</section><p id="app-error" class="error" role="alert"></p></section></main><script type="module" src="./owner.js?v=24"></script><script type="module" src="./remote.js?v=3"></script></body></html>
