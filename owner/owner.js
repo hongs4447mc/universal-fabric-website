@@ -8,6 +8,35 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let session=null;
 async function api(method="GET",body){const {data:{session:s}}=await supabase.auth.getSession();if(!s)throw Error("Please sign in again.");const res=await fetch(SUPABASE_URL+"/functions/v1/uf-owner",{method,headers:{Authorization:"Bearer "+s.access_token,apikey:SUPABASE_ANON_KEY,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});const data=await res.json();if(!res.ok)throw Error(data.error||"Request failed");return data;}
 function error(id,e){$(id).textContent=e?.message||String(e);}
+async function resolveServerAddress(value){
+ const raw=String(value||"").trim();
+ if(isIpAddress(raw))return {ip:raw,source:"numeric IP"};
+ if(!raw||raw.length>320||/[\\s,;\\/\\?#@]/.test(raw))throw Error("Enter a public IP or a hostname with an optional port, such as n-dal-1.folium.host:25711.");
+ let parsed;
+ try{parsed=new URL("http://"+raw);}catch{throw Error("That hostname or host:port is not valid.");}
+ if(parsed.username||parsed.password||parsed.pathname!=="/"||parsed.search||parsed.hash||!parsed.hostname)throw Error("Enter only a hostname and optional port, with no path or credentials.");
+ if(parsed.port&&(!/^\\d+$/.test(parsed.port)||Number(parsed.port)<1||Number(parsed.port)>65535))throw Error("The port must be between 1 and 65535.");
+ const host=parsed.hostname.toLowerCase().replace(/\\.$/,"");
+ if(host.length>253||!host.includes(".")||host.split(".").some(label=>!label||label.length>63||! /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)))throw Error("Enter a valid DNS hostname, such as n-dal-1.folium.host:25711.");
+ for(const type of ["A","AAAA"]){
+  const response=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{accept:"application/dns-json"},cache:"no-store"});
+  if(!response.ok)throw Error("DNS lookup failed. Please try again.");
+  const data=await response.json();
+  const answers=(data.Answer||[]).filter(x=>x.type===(type==="A"?1:28)).map(x=>x.data).filter(isIpAddress);
+  if(answers.length){
+   const unique=[...new Set(answers)];
+   if(unique.length>1){
+    const choice=prompt("The hostname resolved to multiple public IP addresses:\\n"+unique.map((ip,i)=>(i+1)+". "+ip).join("\\n")+"\\n\\nEnter the number to use:", "1");
+    const index=Number(choice)-1;
+    if(choice===null)return null;
+    if(!Number.isInteger(index)||index<0||index>=unique.length)throw Error("Choose one of the listed IP addresses.");
+    return {ip:unique[index],source:host};
+   }
+   return {ip:unique[0],source:host};
+  }
+ }
+ throw Error("No globally routable IPv4 or IPv6 address was found for "+host+".");
+}
 function isIpAddress(value){
  const candidate=String(value||"").trim();
  if(!candidate||candidate.length>45||/[\s/%,]/.test(candidate))return false;
@@ -196,9 +225,12 @@ $("license-ips").onclick=async e=>{
   if(hideKey){await render();return;}
   if(saveIp){
    const field=button.closest("tr")?.querySelector("[data-ip-input-for]");
-   const value=field?.value.trim()||"";
-   if(!isIpAddress(value))throw Error("Enter one globally routable public IPv4 or IPv6 address.");
-   if(!confirm("Change this license's registered server IP to "+value+"? The owner-only 48-hour cooldown will apply."))return;
+   const entered=field?.value.trim()||"";
+   const resolved=await resolveServerAddress(entered);
+   if(!resolved)return;
+   const value=resolved.ip;
+   const detail=resolved.source==="numeric IP"?"":"\\n\\nResolved "+entered+" to "+value+". The port is not part of the IP address.";
+   if(!confirm("Change this license's registered server IP to "+value+"?"+detail+"\\n\\nThe owner-only 48-hour cooldown will apply."))return;
    button.disabled=true;button.textContent="Saving…";
    $("app-error").textContent="";
    await api("POST",{action:"set-license-ips",id:saveIp,ips:[value]});
