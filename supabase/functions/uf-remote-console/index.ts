@@ -274,9 +274,17 @@ async function ownerGet(req: Request, url: string, anon: string, db: ReturnType<
       db.from("uf_rc_commands").select("id,command,sent_by,created_at,expires_at,done").eq("server_id", serverId).order("created_at", { ascending: false }).limit(60),
     ]);
     if (linesResult.error || commandsResult.error) throw linesResult.error || commandsResult.error;
+    const { data: license, error: licenseError } = await db.from("uf_licenses")
+      .select("status,expires_at").eq("id", server.license_id).maybeSingle();
+    if (licenseError) throw licenseError;
+    const licenseInactive = !license || license.status !== "active" ||
+      (!!license.expires_at && new Date(license.expires_at).getTime() <= Date.now());
     const age = Date.now() - new Date(server.last_seen).getTime();
     return out({
-      server: { ...server, is_online: !!server.online && age <= 15000 },
+      server: {
+        ...server, revoked: !!server.revoked || licenseInactive,
+        is_online: !!server.online && age <= 15000 && !licenseInactive,
+      },
       lines: (linesResult.data ?? []).reverse(),
       commands: (commandsResult.data ?? []).reverse(),
     });
@@ -318,11 +326,15 @@ async function ownerPost(req: Request, body: Record<string, unknown>, user: { em
       expires_at: expiresAt, done: false,
     }).select("id,command,sent_by,created_at,expires_at,done").single();
     if (error) throw error;
-    await db.from("uf_license_audit").insert({
+    const { error: auditError } = await db.from("uf_license_audit").insert({
       license_id: server.license_id, action: "remote-console-command-queued",
       actor_email: user.email ?? "UF owner",
       details: { server_id: serverId, command_id: inserted.id, command },
     });
+    if (auditError) {
+      await db.from("uf_rc_commands").delete().eq("id", inserted.id).eq("server_id", serverId);
+      throw auditError;
+    }
     return out({ ok: true, command: inserted });
   }
   if (action === "revoke-server") {
