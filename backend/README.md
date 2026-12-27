@@ -64,7 +64,7 @@ Important protocol details from \`RemoteConsole.java\`:
 - The \`revoked\` signal must be a JSON boolean in a successful HTTP 200 response. The JAR turns its local Remote Console OFF when it receives \`{"revoked":true}\`.
 - Each command expiry is Unix seconds (JSON number), because the JAR parses it as a number.
 - The sender field is \`by\`, not \`sent_by\`.
-- The JAR returns processed command UUIDs in \`acks\` on the next sync; the backend marks only those commands delivered.
+- The JAR returns processed command UUIDs in \`acks\` on the next sync; the backend marks only those commands acknowledged by the JAR.
 - Console output arrives in batches of up to 200 lines, with each line limited to 2,000 characters.
 - \`revoke\` is sent when a local administrator turns the feature off. \`offline\` is sent during normal server shutdown.
 
