@@ -74,15 +74,21 @@ const showHidden=$("show-hidden")?.checked===true;const visibleLicenses=d.licens
 }).join(""):'<tr><td colspan="6">No licenses yet.</td></tr>';
 
 $("license-ips").innerHTML=visibleLicenses.length?visibleLicenses.map(x=>{
- const ips=(x.server_address?'<strong>'+esc(x.server_address)+'</strong><br>':'')+((x.ips||[]).map(row=>esc(row.ip)).join("<br>")||'<span class="muted">No IP registered yet</span>');
+ const registeredIps=(Array.isArray(x.ips)?x.ips:[]).map(row=>typeof row?.ip==="string"?row.ip.trim():"").filter(Boolean);
+ const legacyIp=typeof x.server_ip==="string"?x.server_ip.trim():"";
+ if(!registeredIps.length&&legacyIp)registeredIps.push(legacyIp);
+ const addressOnFile=typeof x.server_address==="string"?x.server_address.trim():"";
+ const ips=registeredIps.length
+  ?registeredIps.map(ip=>'<code class="ip-value">'+esc(ip)+'</code>').join("<br>")
+  :'<span class="muted ip-unregistered">No public IP registered</span>'+(addressOnFile?'<small class="muted ip-address-note">Address on file, not registered: <code>'+esc(addressOnFile)+'</code></small>':"");
  const disabled=x.status!=="active";
  const reason=typeof x.revocation_reason==="string"?x.revocation_reason:"";
  const statusLabel=x.status==="revoked"?"Terminated":(disabled?"Expired":"Enabled");
  const statusNote=x.status==="revoked"&&reason?'<small class="revocation-note">'+esc(reason)+'</small>':"";
  const terminateField=disabled?"":'<label class="revoke-reason-label">Message shown in the server console if UF is terminated<textarea rows="3" maxlength="1000" data-revoke-reason-for="'+esc(x.id)+'" placeholder="Write why this UF license is being terminated."></textarea></label>';
  const toggle=x.status==="expired"?"":'<button class="button '+(disabled?'button-secondary':'button-danger')+'" data-toggle-access="'+esc(x.id)+'" data-next-status="'+(disabled?'active':'revoked')+'">'+(disabled?'Reactivate license':'Terminate license')+'</button>';
- const currentIp=(x.ips||[]).map(row=>row.ip).find(Boolean)||""; const shownAddress=x.server_address||currentIp;
- const controls='<div class="license-owner-controls"><small data-ip-change-at="'+esc(x.ip_change_authorized_at||"")+'" hidden></small><div class="ip-change-form" data-ip-form="'+esc(x.id)+'"><label class="ip-change-label">Registered public server IP<input type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="320" data-ip-input-for="'+esc(x.id)+'" value="'+esc(shownAddress)+'" placeholder="hostname:port or public IP" required></label><button type="button" class="button button-secondary" data-save-ip="'+esc(x.id)+'">Save IP</button></div><small class="muted">Owner-only change · one public IP</small>'+terminateField+toggle+'</div>';
+ const currentIp=registeredIps[0]||""; const shownAddress=currentIp||addressOnFile;
+ const controls='<div class="license-owner-controls"><small data-ip-change-at="'+esc(x.ip_change_authorized_at||"")+'" hidden></small><div class="ip-change-form" data-ip-form="'+esc(x.id)+'"><label class="ip-change-label">Public IP to register or change<input type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="320" data-ip-input-for="'+esc(x.id)+'" value="'+esc(shownAddress)+'" placeholder="hostname:port or public IP" required></label><button type="button" class="button button-secondary" data-save-ip="'+esc(x.id)+'">Save IP</button></div><small class="muted">Owner-only · exactly one public IP per license</small>'+terminateField+toggle+'</div>';
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div></td><td><code>'+esc(x.key_prefix)+'…</code></td><td class="ip-cell">'+ips+'</td><td><span class="status-text '+(disabled?'is-disabled':'is-active')+'">'+statusLabel+'</span>'+statusNote+'</td><td>'+controls+'</td></tr>';
 }).join(""):'<tr><td colspan="5">No licenses yet.</td></tr>';
 const requests=d.purchase_requests||[];
