@@ -32,3 +32,6 @@ drop trigger if exists uf_revoke_remote_console_on_license_inactive on public.uf
 create trigger uf_revoke_remote_console_on_license_inactive
 after update of status, expires_at on public.uf_licenses
 for each row execute function public.uf_revoke_remote_console_on_license_inactive();
+
+revoke all on function public.uf_revoke_remote_console_on_license_inactive() from public, anon, authenticated;
+grant execute on function public.uf_revoke_remote_console_on_license_inactive() to service_role;
