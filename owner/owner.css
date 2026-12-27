@@ -76,8 +76,8 @@ th,td{vertical-align:top}
 @media(max-width:600px){.dashboard-tabs{display:grid;grid-template-columns:1fr 1fr}.dashboard-tab{padding:.7rem .5rem}.remote-console-empty{padding:1.25rem;margin:1.25rem auto}}
 
 /* Clear distinction between a registered IP and a server address that is only on file. */
-#license-ips{min-width:940px}
-#license-ips th,#license-ips td{vertical-align:top}
+.license-ips-card .table-wrap>table{min-width:940px}
+.license-ips-card table th,.license-ips-card table td{vertical-align:top}
 #license-ips td:first-child{min-width:150px;white-space:normal}
 #license-ips td:nth-child(2){min-width:140px}
 #license-ips .ip-cell{min-width:190px;white-space:normal}
