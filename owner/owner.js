@@ -333,3 +333,10 @@ $("release-form").onsubmit=async e=>{e.preventDefault();const status=$("upload-s
  await api("POST",{action:"publish-release",version:f.get("version"),minecraft_version:f.get("minecraft_version"),channel:f.get("channel"),path:meta.path,file_name:file.name,file_size:file.size,sha256:hash,notes:f.get("notes")||null});
  status.textContent="Release uploaded and published.";e.currentTarget.reset();await render();
  }catch(x){status.textContent=x.message||String(x);}};
+
+
+// Shared authenticated session bridge for the owner Remote Console panel.
+window.__UF_OWNER_REMOTE_CONSOLE = {
+  anonKey: SUPABASE_ANON_KEY,
+  getSession: async () => (await supabase.auth.getSession()).data.session,
+};
