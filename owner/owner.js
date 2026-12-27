@@ -67,7 +67,7 @@ const showHidden=$("show-hidden")?.checked===true;const visibleLicenses=d.licens
  const payment=(Number(x.purchase_amount_cents||0)/100).toLocaleString(undefined,{style:"currency",currency:x.currency||"USD"});
  const resend=x.purchase_email_status==="failed"?'<button class="button button-secondary" data-resend="'+esc(x.id)+'">Resend email</button> <button class="button button-secondary" data-test-resend="'+esc(x.id)+'">Test to owner inbox</button>':"";
  const visibility='<button class="button button-secondary" data-hide-license="' +esc(x.id)+'" data-hidden-next="'+(x.hidden_at?"false":"true")+'">'+(x.hidden_at?"Unhide":"Hide")+'</button>';
- const actions='<div class="action-row">'+visibility+resend+'<button class="button button-secondary" data-edit="'+esc(x.id)+'" data-current-name="'+esc(x.customer_name||"") +'" data-current-paid="'+esc(x.purchase_amount_cents||0)+'" data-current-expiry="'+esc(x.expires_at||"")+'">Edit details</button></div>';
+ const actions='<div class="action-row">'+visibility+resend+'<button class="button button-secondary" data-edit="'+esc(x.id)+'" data-current-name="'+esc(x.customer_name||"")+'" data-current-email="'+esc(x.customer_email||"")+'" data-current-notes="'+esc(x.notes||"")+'" data-current-paid="'+esc(x.purchase_amount_cents||0)+'" data-current-expiry="'+esc(x.expires_at||"")+'">Edit details</button></div>';
  const key='<span class="key-preview"><code>'+esc(x.key_prefix)+'…</code> <button class="text-button" data-key="'+esc(x.id)+'">Reveal</button></span>';
  const revokeNote=x.status==="revoked"&&x.revocation_reason?'<small class="revocation-note">Termination message: '+esc(x.revocation_reason)+'</small>':"";
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div><small>'+esc(x.release_version||"—")+' · '+esc(x.purchase_email_status||"not_sent")+'</small></td><td>'+key+'</td><td>'+esc(payment)+'</td><td><span class="status-text '+(x.status==="active"?"is-active":"is-disabled")+'">'+esc(x.status)+'</span>'+revokeNote+'</td><td>'+esc(expires)+'</td><td>'+actions+'</td></tr>';
@@ -222,14 +222,13 @@ $("licenses").onclick=async e=>{
    const name=prompt("Customer name:",button.dataset.currentName||"");if(name===null)return;
    const email=prompt("Customer email:",button.dataset.currentEmail||"");if(email===null)return;
    const notes=prompt("Notes / purchase details:",button.dataset.currentNotes||"");if(notes===null)return;
-   const serverAddress=prompt("Server hostname / IP and port:",button.dataset.currentServer||"");if(serverAddress===null)return;
    const defaultPaid=(Number(button.dataset.currentPaid||0)/100).toFixed(2);
    const amountText=prompt("Amount actually received in USD:",defaultPaid);if(amountText===null)return;
    const amount=Number(amountText);if(!Number.isFinite(amount)||amount<0)throw Error("Enter a valid amount in USD.");
    const oldExpiry=button.dataset.currentExpiry||"";
    const expiryText=prompt("Expiration (YYYY-MM-DD), or leave blank for never:",oldExpiry?oldExpiry.slice(0,10):"");if(expiryText===null)return;
    const expiresAt=expiryText?new Date(expiryText+"T23:59:59").toISOString():null;
-   await api("POST",{action:"update-license-details",id:edit,customer_name:name,customer_email:email,notes,server_address:serverAddress,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
+   await api("POST",{action:"update-license-details",id:edit,customer_name:name,customer_email:email,notes,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
   }
   await render();
  }catch(x){error("app-error",x);}
