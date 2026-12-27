@@ -142,8 +142,7 @@ async function verifyServerAuthorization(
     .select("ip")
     .eq("license_id", license.id);
   if (ipError) throw ipError;
-  const allowed = (ipRows || []).some(row => String(row.ip).toLowerCase() === actualIp.toLowerCase()) ||
-    String(license.server_ip || "").toLowerCase() === actualIp.toLowerCase();
+  const allowed = (ipRows || []).some(row => String(row.ip).toLowerCase() === actualIp.toLowerCase());
   if (!allowed) fail("This server IP is not registered to the UF license.", 403);
 
   return { token, tokenHash: await sha256(token), license, serverIp: actualIp };
