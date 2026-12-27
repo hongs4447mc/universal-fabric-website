@@ -13,21 +13,31 @@ function formatEndpoint(ip,port){return (ip.includes(":")?"["+ip+"]":ip)+":"+por
 async function resolveServerAddress(value){
  const raw=String(value||"").trim();
  if(isIpAddress(raw))return {ip:raw,port:25565,source:"numeric IP"};
- if(!raw||raw.length>320||/[\\s,;\\/\\?#@]/.test(raw))throw Error("Enter a public IP or hostname with an optional port, such as 38.92.48.107:25566.");
+ if(!raw||raw.length>320||raw.split("").some(ch=>/\s/.test(ch))||/[,;/?#@]/.test(raw))throw Error("Enter a public IP or hostname with an optional port, such as 38.92.48.107:25566.");
  let parsed;try{parsed=new URL("http://"+raw);}catch{throw Error("That hostname or host:port is not valid.");}
  if(parsed.username||parsed.password||parsed.pathname!=="/"||parsed.search||parsed.hash||!parsed.hostname)throw Error("Enter only a hostname and optional port.");
  const port=parsed.port?Number(parsed.port):25565;
  if(!Number.isInteger(port)||port<1||port>65535)throw Error("The port must be between 1 and 65535.");
- const parsedHost=parsed.hostname.replace(/^\\[|\\]$/g,"").toLowerCase();
+ const parsedHost=(parsed.hostname.startsWith("[")&&parsed.hostname.endsWith("]")?parsed.hostname.slice(1,-1):parsed.hostname).toLowerCase();
  if(isIpAddress(parsedHost))return {ip:parsedHost,port,source:"numeric IP"};
- const host=parsedHost.replace(/\\.$/,"");
+ const host=parsedHost.endsWith(".")?parsedHost.slice(0,-1):parsedHost;
  if(host.length>253||!host.includes(".")||host.split(".").some(label=>!label||label.length>63||! /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)))throw Error("Enter a valid DNS hostname, such as n-dal-1.folium.host:25711.");
  for(const type of ["A","AAAA"]){
   const response=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{accept:"application/dns-json"},cache:"no-store"});
   if(!response.ok)throw Error("DNS lookup failed. Please try again.");
   const data=await response.json();
   const answers=(data.Answer||[]).filter(x=>x.type===(type==="A"?1:28)).map(x=>x.data).filter(isIpAddress);
-  if(answers.length){const unique=[...new Set(answers)];if(unique.length>1){const choice=prompt("The hostname resolved to multiple public IP addresses:\\n"+unique.map((ip,i)=>(i+1)+". "+ip).join("\\n")+"\\n\\nEnter the number to use:","1");const index=Number(choice)-1;if(choice===null)return null;if(!Number.isInteger(index)||index<0||index>=unique.length)throw Error("Choose one of the listed IP addresses.");return {ip:unique[index],port,source:host};}return {ip:unique[0],port,source:host};}
+  if(answers.length){
+   const unique=[...new Set(answers)];
+   if(unique.length>1){
+    const choice=prompt("The hostname resolved to multiple public IP addresses:\n"+unique.map((ip,i)=>(i+1)+". "+ip).join("\n")+"\n\nEnter the number to use:","1");
+    const index=Number(choice)-1;
+    if(choice===null)return null;
+    if(!Number.isInteger(index)||index<0||index>=unique.length)throw Error("Choose one of the listed IP addresses.");
+    return {ip:unique[index],port,source:host};
+   }
+   return {ip:unique[0],port,source:host};
+  }
  }
  throw Error("No globally routable IPv4 or IPv6 address was found for "+host+".");
 }
@@ -125,7 +135,7 @@ $("create-license").onsubmit=async e=>{
   const serverAddress=String(f.get("server_address")||"").trim();
   const resolved=await resolveServerAddress(serverAddress);
   if(!resolved)return;
-  if(!confirm("You confirmed the payment has cleared. Create a license for "+f.get("customer_name")+" ("+f.get("customer_email")+")?\n\nServer: "+serverAddress+"\nResolved IP: "+resolved.ip+"\nAmount received: $"+Number(f.get("purchase_amount")).toFixed(2)+"\n\nThe license key will be emailed to the customer."))return;
+  if(!confirm("You confirmed the payment has cleared. Create a license for "+f.get("customer_name")+" ("+f.get("customer_email")+")?\n\nServer: "+serverAddress+"\nResolved endpoint: "+formatEndpoint(resolved.ip,resolved.port)+"\nAmount received: $"+Number(f.get("purchase_amount")).toFixed(2)+"\n\nThe license key will be emailed to the customer."))return;
   submit.textContent="Creating license…";status.textContent="Creating license and sending customer email…";
   const expiryText=String(f.get("expires_at")||"").trim();
   let expiresAt=null;
@@ -190,7 +200,7 @@ $("purchase-requests").onclick=async e=>{
    const result=await api("POST",{action:"issue-paid-purchase",id:issuePaid,server_ip:ip.trim(),server_port:serverPort,release_version:releaseVersion,purchase_amount_cents:Math.round(amount*100),expires_at:expiresAt});
    await render();
    const box=$("issued-purchase-key");box.classList.remove("hidden");
-   box.innerHTML='<strong>Licence issued after payment verification</strong><p class="muted">Customer: '+esc(result.customer_email)+' · Release: '+esc(result.release_version)+' · IP: '+esc(result.server_ip)+'</p><div class="copy-row"><code id="issued-purchase-key-value">'+esc(result.key)+'</code><button type="button" class="button button-secondary" id="copy-issued-purchase-key">Copy key</button></div><p class="muted">Send this key to the customer through your support channel. They can use the secure UF download page; the JAR download URL expires after 90 seconds.</p>';
+   box.innerHTML='<strong>Licence issued after payment verification</strong><p class="muted">Customer: '+esc(result.customer_email)+' · Release: '+esc(result.release_version)+' · Endpoint: '+esc(formatEndpoint(result.server_ip,result.server_port))+'</p><div class="copy-row"><code id="issued-purchase-key-value">'+esc(result.key)+'</code><button type="button" class="button button-secondary" id="copy-issued-purchase-key">Copy key</button></div><p class="muted">Send this key to the customer through your support channel. They can use the secure UF download page; the JAR download URL expires after 90 seconds.</p>';
    $("copy-issued-purchase-key").onclick=async()=>{await navigator.clipboard.writeText(result.key);$("copy-issued-purchase-key").textContent="Copied";};
    box.scrollIntoView({behavior:"smooth",block:"nearest"});
   }
