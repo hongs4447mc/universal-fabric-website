@@ -11,12 +11,12 @@ function error(id,e){$(id).textContent=e?.message||String(e);}
 async function resolveServerAddress(value){
  const raw=String(value||"").trim();
  if(isIpAddress(raw))return {ip:raw,source:"numeric IP"};
- if(!raw||raw.length>320||/[\\s,;\\/\\?#@]/.test(raw))throw Error("Enter a public IP or a hostname with an optional port, such as n-dal-1.folium.host:25711.");
+ if(!raw||raw.length>320||/[\s,;\/\?#@]/.test(raw))throw Error("Enter a public IP or a hostname with an optional port, such as n-dal-1.folium.host:25711.");
  let parsed;
  try{parsed=new URL("http://"+raw);}catch{throw Error("That hostname or host:port is not valid.");}
  if(parsed.username||parsed.password||parsed.pathname!=="/"||parsed.search||parsed.hash||!parsed.hostname)throw Error("Enter only a hostname and optional port, with no path or credentials.");
- if(parsed.port&&(!/^\\d+$/.test(parsed.port)||Number(parsed.port)<1||Number(parsed.port)>65535))throw Error("The port must be between 1 and 65535.");
- const host=parsed.hostname.toLowerCase().replace(/\\.$/,"");
+ if(parsed.port&&(!/^\d+$/.test(parsed.port)||Number(parsed.port)<1||Number(parsed.port)>65535))throw Error("The port must be between 1 and 65535.");
+ const host=parsed.hostname.toLowerCase().replace(/\.$/,"");
  if(host.length>253||!host.includes(".")||host.split(".").some(label=>!label||label.length>63||! /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)))throw Error("Enter a valid DNS hostname, such as n-dal-1.folium.host:25711.");
  for(const type of ["A","AAAA"]){
   const response=await fetch("https://cloudflare-dns.com/dns-query?name="+encodeURIComponent(host)+"&type="+type,{headers:{accept:"application/dns-json"},cache:"no-store"});
@@ -26,7 +26,7 @@ async function resolveServerAddress(value){
   if(answers.length){
    const unique=[...new Set(answers)];
    if(unique.length>1){
-    const choice=prompt("The hostname resolved to multiple public IP addresses:\\n"+unique.map((ip,i)=>(i+1)+". "+ip).join("\\n")+"\\n\\nEnter the number to use:", "1");
+    const choice=prompt("The hostname resolved to multiple public IP addresses:\n"+unique.map((ip,i)=>(i+1)+". "+ip).join("\n")+"\n\nEnter the number to use:", "1");
     const index=Number(choice)-1;
     if(choice===null)return null;
     if(!Number.isInteger(index)||index<0||index>=unique.length)throw Error("Choose one of the listed IP addresses.");
