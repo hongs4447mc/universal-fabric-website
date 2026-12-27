@@ -167,7 +167,7 @@ $("purchase-requests").onclick=async e=>{
    await render();return;
   }
   if(issuePaid){
-   if(!confirm("Have you independently verified that the payment has fully cleared in your payment provider or bank? Only continue after the funds have cleared. This will create one licence bound to one public IP."))return;
+   if(!confirm("Have you independently verified that the payment has fully cleared in your payment provider or bank? Only continue after the funds have cleared. This will create one licence bound to one public IP and Minecraft port."))return;
    const ip=prompt("Enter the customer's public server IPv4 or IPv6 address:");
    if(ip===null)return;
    if(!isIpAddress(ip))throw Error("Enter one globally routable public IPv4 or IPv6 address. Private, loopback, reserved and documentation addresses are rejected.");
@@ -280,13 +280,12 @@ $("license-ips").onclick=async e=>{
   }
   if(ip){
    const row=button.closest("tr");
-   const current=row.querySelector(".ip-cell").innerText.replace("No IP registered yet","");
-   const value=prompt("Enter the single allowed public IPv4/IPv6 address. This replaces the current address. Each IP can belong to only one license. Changes are limited to once every 48 hours.",current);
-   if(value===null)return;
-   const ips=value.split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean);
-   if(ips.length!==1)throw Error("Enter exactly one IP address. To remove access, disable the license.");
-   if(ips.some(x=>!isIpAddress(x)))throw Error("Every entry must be a numeric IPv4 or IPv6 address, with no hostname or port.");
-   await api("POST",{action:"set-license-ips",id:ip,ips});
+   const current=row.querySelector(".ip-cell").innerText.trim();
+   const entered=prompt("Enter the server endpoint as public-IP:port (example: 38.92.48.107:25566). A public IP may be shared on different ports.",current);
+   if(entered===null)return;
+   const resolved=await resolveServerAddress(entered);
+   if(!resolved)return;
+   await api("POST",{action:"set-license-ips",id:ip,ips:[resolved.ip],server_port:resolved.port,server_address:entered});
   }
   if(toggleAccess){
    const status=button.dataset.nextStatus;
@@ -302,7 +301,7 @@ $("license-ips").onclick=async e=>{
    await api("POST",{action:"set-license-status",id:toggleAccess,status,reason});
   }
   await render();
- }catch(x){if(saveIp){button.disabled=false;button.textContent="Save IP";}const message=String(x?.message||x);if(saveIp&&message.includes('uf_license_ips_global_ip_unique'))x.message="This public IP is already registered to another license. A public IP can belong to only one license. No changes were made. Refresh the dashboard to see the current assignment.";error("app-error",x);}
+ }catch(x){if(saveIp){button.disabled=false;button.textContent="Save IP";}const message=String(x?.message||x);if(saveIp&&(message.includes('uf_license_ips_global_ip_unique')||message.includes('uf_license_ips_global_endpoint_unique')))x.message="This IP-and-port endpoint is already registered to another license. The same public IP can be shared on a different port. No changes were made. Refresh the dashboard.";error("app-error",x);}
 };
 $("releases").onclick=async e=>{
  const button=e.target.closest("[data-delete-release]");
