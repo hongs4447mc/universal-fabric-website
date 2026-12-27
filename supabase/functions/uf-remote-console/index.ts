@@ -352,6 +352,17 @@ Deno.serve(async req => {
         .limit(200);
       if (commandError) throw commandError;
 
+      // Re-read the revocation flag immediately before returning commands.
+      // This closes the window where the owner revokes access while a sync is ingesting logs.
+      const { data: finalServer, error: finalServerError } = await db.from("uf_rc_servers")
+        .select("revoked")
+        .eq("server_id", serverId)
+        .maybeSingle();
+      if (finalServerError) throw finalServerError;
+      if (!finalServer || finalServer.revoked) {
+        return response(req, { ok: false, revoked: true, error: "Remote Console access was revoked by the UF owner." });
+      }
+
       // RemoteConsole.remote() expects the sender in "by" and expiry as Unix seconds.
       const payload = (commands || []).map(item => ({
         id: item.id,
@@ -391,15 +402,16 @@ Deno.serve(async req => {
         const license = licenses.get(row.license_id);
         const seen = new Date(row.last_seen).getTime();
         const fresh = Number.isFinite(seen) && seen >= cutoff;
-        const licenseActive = !!license && license.status === "active" &&
-          (!license.expires_at || new Date(license.expires_at).getTime() > Date.now());
+        const expired = !!license?.expires_at && new Date(license.expires_at).getTime() <= Date.now();
+        const licenseActive = !!license && license.status === "active" && !expired;
+        const licenseStatus = !license ? "missing" : (expired && license.status === "active" ? "expired" : license.status);
         return {
           ...row,
           server_ip: (ips.get(row.license_id) || [])[0] || license?.server_ip || null,
           registered_ips: ips.get(row.license_id) || [],
           customer_name: license?.customer_name || "",
           customer_email: license?.customer_email || "",
-          license_status: licenseActive ? "active" : (license?.status || "missing"),
+          license_status: licenseStatus,
           expires_at: license?.expires_at || null,
           online: !!row.online && fresh && !row.revoked && licenseActive,
           last_seen: row.last_seen,
