@@ -1,5 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+type DbClient = SupabaseClient<any, "public", "public", any, any>;
 
 const ALLOWED_ORIGINS = new Set(["https://hongs4447mc.github.io"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,7 +51,7 @@ function authTokenFrom(req: Request, body: Record<string, unknown>) {
 
 async function verifyServerAuthorization(
   req: Request,
-  db: ReturnType<typeof createClient>,
+  db: DbClient,
   body: Record<string, unknown>,
 ) {
   const token = authTokenFrom(req, body);
@@ -148,7 +150,7 @@ async function verifyServerAuthorization(
   return { token, tokenHash: await sha256(token), license, serverIp: actualIp };
 }
 
-async function ownerFromRequest(req: Request, url: string, anonKey: string, db: ReturnType<typeof createClient>) {
+async function ownerFromRequest(req: Request, url: string, anonKey: string, db: DbClient) {
   const authorization = req.headers.get("authorization") || "";
   if (!authorization.startsWith("Bearer ")) fail("Sign in to the UF owner dashboard.", 401);
   const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authorization } } });
@@ -167,7 +169,7 @@ async function ownerFromRequest(req: Request, url: string, anonKey: string, db: 
 }
 
 async function getRegisteredServer(
-  db: ReturnType<typeof createClient>,
+  db: DbClient,
   serverId: string,
   auth: Awaited<ReturnType<typeof verifyServerAuthorization>>,
 ) {
@@ -184,13 +186,13 @@ async function getRegisteredServer(
   return server;
 }
 
-async function touchServer(db: ReturnType<typeof createClient>, serverId: string) {
+async function touchServer(db: DbClient, serverId: string) {
   const { error } = await db.from("uf_rc_servers").update({ online: true, last_seen: nowIso() }).eq("server_id", serverId);
   if (error) throw error;
 }
 
 async function audit(
-  db: ReturnType<typeof createClient>,
+  db: DbClient,
   licenseId: string,
   action: string,
   actor: string,
