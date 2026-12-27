@@ -142,10 +142,12 @@ async function verifyServerAuthorization(
   const { data: ipRows, error: ipError } = await db
     .from("uf_license_ips")
     .select("ip")
-    .eq("license_id", license.id);
+    .eq("license_id", license.id)
+    .eq("ip", actualIp)
+    .limit(1);
   if (ipError) throw ipError;
-  const allowed = (ipRows || []).some(row => String(row.ip).toLowerCase() === actualIp.toLowerCase());
-  if (!allowed) fail("This server IP is not registered to the UF license.", 403);
+  // Let PostgreSQL compare inet values so equivalent IPv6 spellings normalize correctly.
+  if (!ipRows?.length) fail("This server IP is not registered to the UF license.", 403);
 
   return { token, tokenHash: await sha256(token), license, serverIp: actualIp };
 }
