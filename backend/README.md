@@ -6,28 +6,69 @@ This folder contains the deployable Supabase Edge Function source and the databa
 
 - The dashboard authenticates with the existing Supabase Auth session and is authorized only when the account is present and active in \`public.uf_owner_users\`.
 - The Minecraft server agent authenticates with the Ed25519-signed authorization returned by \`uf-license\`. The function verifies the signature, key id, issuer, audience, expiry, license status, and the trusted edge-observed public IP against the license's registered IP.
-- The function stores only a SHA-256 hash of the signed server authorization in \`uf_rc_servers.token_hash\`.
+- The JAR also sends its own random 32-byte secret stored in \`config/uf/remote-console.properties\`. The backend stores only its SHA-256 hash in \`uf_rc_servers.token_hash\`; it does not hash the rotating 24-hour UF license JWT.
 - Revoked, expired, or IP-mismatched licenses cannot read or write Remote Console data.
 - Browser clients never access the Remote Console tables directly. RLS stays enabled and the service-role key remains inside the Edge Function.
 - Commands are Minecraft console commands only. The function does not execute operating-system commands or open inbound ports on the server.
+- The JAR's local opt-in is explicit: \`remote-console on\`, \`remote-console off\`, and \`remote-console status\`. It announces that the UF owner can read the console and run console commands.
 
 ## Edge Function configuration
 
 Deploy \`supabase/functions/uf-remote-console/index.ts\` as \`uf-remote-console\` with **Verify JWT disabled**. The function performs its own authentication for both owner sessions and signed server authorizations. Do not put the service-role key in website JavaScript.
 
-## Server-agent request contract
+## Exact server-friends JAR protocol (v1)
 
-Every request is a JSON POST to \`/functions/v1/uf-remote-console\`.
+The JAR sends one HTTPS POST every two seconds to \`/functions/v1/uf-remote-console\`.
 
-For server-agent calls, send the signed UF authorization in a JSON \`authorization\`, \`license_token\`, or \`token\` property, or as a Bearer token. The \`server_id\` must be a stable UUID saved by the JAR.
+Headers:
 
-- \`register\`: \`{ action, server_id, authorization, mc, uf }\`
-- \`heartbeat\`: same shape; refreshes the stored authorization hash.
-- \`log\`: \`{ action, server_id, authorization, text }\`
-- \`poll\`: \`{ action, server_id, authorization }\`; returns pending commands and marks them delivered.
-- \`disconnect\`: \`{ action, server_id, authorization }\`; marks the server offline.
+- \`Authorization: Bearer <current Ed25519 UF authorization JWT>\`
+- \`Content-Type: application/json\`
 
-The license token must be the current Ed25519 authorization returned by \`uf-license\`, not the plaintext license key. Requests must originate from the server's registered public IP.
+Request body:
+
+\`\`\`json
+{
+  "v": 1,
+  "action": "sync",
+  "server_id": "stable UUID saved in config/uf/remote-console.properties",
+  "token": "64-character random hexadecimal server secret",
+  "lines": ["redacted Minecraft console output"],
+  "acks": ["command UUIDs the JAR has processed"],
+  "mc": "1.21.11",
+  "uf": "0.2.45-dev"
+}
+\`\`\`
+
+The signed authorization JWT is read from \`config/uf/license-authorization.jwt\`. It is expected to be the current authorization from \`uf-license\`, not a plaintext license key. The server secret in the body is stable across JWT rotation and is hashed before storage.
+
+Successful sync response:
+
+\`\`\`json
+{
+  "ok": true,
+  "commands": [
+    {
+      "id": "command UUID",
+      "command": "say Example",
+      "by": "owner email or account ID",
+      "expires_at": 1790000000
+    }
+  ]
+}
+\`\`\`
+
+Important protocol details from \`RemoteConsole.java\`:
+
+- The response must use HTTP 200 and JSON for the agent to parse it.
+- The \`revoked\` signal must be a JSON boolean in a successful HTTP 200 response. The JAR turns its local Remote Console OFF when it receives \`{"revoked":true}\`.
+- Each command expiry is Unix seconds (JSON number), because the JAR parses it as a number.
+- The sender field is \`by\`, not \`sent_by\`.
+- The JAR returns processed command UUIDs in \`acks\` on the next sync; the backend marks only those commands delivered.
+- Console output arrives in batches of up to 200 lines, with each line limited to 2,000 characters.
+- \`revoke\` is sent when a local administrator turns the feature off. \`offline\` is sent during normal server shutdown.
+
+The server's public IP must match the registered IP and the signed license claim. The backend validates both the signed license JWT and the JAR's separate random secret on every request.
 
 ## Owner dashboard API
 
@@ -37,10 +78,13 @@ The website calls the same function with the owner's Supabase access token as a 
 - \`owner-logs\` with \`server_id\`
 - \`owner-commands\` with \`server_id\`
 - \`owner-send-command\` with \`server_id\` and \`command\`
-- \`owner-revoke\` / \`owner-restore\` with \`server_id\`
+- \`owner-revoke\` with \`server_id\`
 
-The command history records who sent each command. Commands expire after two minutes if the server does not poll them. Revocation prevents the server agent from reconnecting until the owner restores access.
+Commands expire after two minutes if not acknowledged. The JAR writes received commands into Minecraft's console input; it does not invoke an operating-system shell. Owner revocation sends a successful HTTP 200 revoked signal on the agent's next sync. The JAR then deletes its local Remote Console settings. To enable again, a server administrator must explicitly run \`remote-console on\`; the JAR creates a new server ID and secret.
 
-## Verification still required
+## Verification status
 
-The existing beta JAR's exact HTTP request field names and polling cadence must be checked against this contract before deployment. The JAR source was not found in the connected GitHub repository or available file library during this setup. Do not treat the integration as live until the JAR protocol is confirmed, a real Minecraft server connects, commands and output are verified, and owner revocation is tested.
+- Private JAR source inspected and the backend request/response contract was adapted to the actual Java implementation.
+- Deno type-check and dashboard JavaScript syntax check are run by GitHub Actions.
+- Not yet tested against a live Minecraft/Folium server, a real Supabase invocation, command execution, console output, or end-to-end revocation.
+- This branch is not deployed and is not merged into the production website.
