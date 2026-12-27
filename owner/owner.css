@@ -74,3 +74,16 @@ th,td{vertical-align:top}
 .remote-console-icon{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:rgba(0,217,255,.1);color:#00d9ff;font-size:1.5rem}
 .remote-console-note{padding:.85rem 1rem;border-left:3px solid #00d9ff;background:rgba(0,217,255,.06);color:#a9dced;line-height:1.55}
 @media(max-width:600px){.dashboard-tabs{display:grid;grid-template-columns:1fr 1fr}.dashboard-tab{padding:.7rem .5rem}.remote-console-empty{padding:1.25rem;margin:1.25rem auto}}
+
+/* Clear distinction between a registered IP and a server address that is only on file. */
+#license-ips{min-width:940px}
+#license-ips th,#license-ips td{vertical-align:top}
+#license-ips td:first-child{min-width:150px;white-space:normal}
+#license-ips td:nth-child(2){min-width:140px}
+#license-ips .ip-cell{min-width:190px;white-space:normal}
+.ip-value{display:inline-block;color:#a8ddf5;overflow-wrap:anywhere}
+.ip-unregistered{display:inline-block;color:#ffd18b;font-weight:600;white-space:normal}
+.ip-address-note{display:block;margin-top:.45rem;max-width:240px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
+.ip-address-note code{color:#a8ddf5;overflow-wrap:anywhere}
+#license-ips .license-owner-controls{min-width:290px}
+#license-ips .ip-change-label{min-width:0}
