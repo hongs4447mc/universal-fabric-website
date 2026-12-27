@@ -52,3 +52,11 @@ th,td{vertical-align:top}
 .revoke-reason-label textarea{width:100%;min-width:220px;min-height:72px;resize:vertical;background:#061329;color:#eef7ff;border:1px solid #42617e;border-radius:8px;padding:.65rem;font:inherit}
 .revoke-reason-label textarea:focus{outline:1px solid #00d9ff;border-color:#00d9ff}
 .revocation-note{display:block;max-width:320px;white-space:normal;overflow-wrap:anywhere;color:#ffb4bd;margin-top:.4rem;line-height:1.4}
+
+
+/* Complete owner issuance form */
+.license-form textarea{background:#061329;color:#eef7ff;border:1px solid #294465;border-radius:8px;padding:.8rem;min-width:0;width:100%;font:inherit;resize:vertical}
+.license-form input[type=checkbox]{width:auto;accent-color:#00d9ff}
+.payment-confirm{display:flex!important;align-items:center;grid-column:1/-1}
+.payment-confirm span{display:flex;align-items:center;gap:.65rem}
+#purchase-submit{grid-column:1/-1}
