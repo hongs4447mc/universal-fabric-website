@@ -67,7 +67,7 @@ const showHidden=$("show-hidden")?.checked===true;const visibleLicenses=d.licens
  const payment=(Number(x.purchase_amount_cents||0)/100).toLocaleString(undefined,{style:"currency",currency:x.currency||"USD"});
  const resend=["failed","not_sent"].includes(x.purchase_email_status)?'<button class="button button-secondary" data-resend="'+esc(x.id)+'">Resend email</button> <button class="button button-secondary" data-test-resend="'+esc(x.id)+'">Test to owner inbox</button>':"";
  const visibility='<button class="button button-secondary" data-hide-license="' +esc(x.id)+'" data-hidden-next="'+(x.hidden_at?"false":"true")+'">'+(x.hidden_at?"Unhide":"Hide")+'</button>';
- const actions='<div class="action-row">'+visibility+resend+'<button class="button button-secondary" data-edit="'+esc(x.id)+'" data-current-name="'+esc(x.customer_name||"")+'" data-current-email="'+esc(x.customer_email||"")+'" data-current-notes="'+esc(x.notes||"")+'" data-current-paid="'+esc(x.purchase_amount_cents||0)+'" data-current-expiry="'+esc(x.expires_at||"")+'">Edit details</button></div>';
+ const actions='<div class="action-row">'+visibility+resend+'<button class="button button-danger" data-delete-license="' +esc(x.id)+'">Delete</button><button class="button button-secondary" data-edit="'+esc(x.id)+'" data-current-name="'+esc(x.customer_name||"")+'" data-current-email="'+esc(x.customer_email||"")+'" data-current-notes="'+esc(x.notes||"")+'" data-current-paid="'+esc(x.purchase_amount_cents||0)+'" data-current-expiry="'+esc(x.expires_at||"")+'">Edit details</button></div>';
  const key='<span class="key-preview"><code>'+esc(x.key_prefix)+'…</code> <button class="text-button" data-key="'+esc(x.id)+'">Reveal</button></span>';
  const revokeNote=x.status==="revoked"&&x.revocation_reason?'<small class="revocation-note">Termination message: '+esc(x.revocation_reason)+'</small>':"";
  return '<tr><td><strong>'+esc(x.customer_name||"Name not set")+'</strong><div class="muted">'+esc(x.customer_email||"—")+'</div><small>'+esc(x.release_version||"—")+' · '+esc(x.purchase_email_status||"not_sent")+'</small></td><td>'+key+'</td><td>'+esc(payment)+'</td><td><span class="status-text '+(x.status==="active"?"is-active":"is-disabled")+'">'+esc(x.status)+'</span>'+revokeNote+'</td><td>'+esc(expires)+'</td><td>'+actions+'</td></tr>';
@@ -195,8 +195,17 @@ $("purchase-requests").onclick=async e=>{
 $("licenses").onclick=async e=>{
  const button=e.target.closest("button");
  if(!button)return;
- const {edit,key,hideKey,resend,testResend,hideLicense,hiddenNext}=button.dataset;
+ const {edit,key,hideKey,resend,testResend,hideLicense,hiddenNext,deleteLicense}=button.dataset;
  try{
+  if(deleteLicense){
+   const row=button.closest("tr");
+   const customer=row?.querySelector("td strong")?.textContent||"this customer";
+   if(!confirm("Permanently delete the license for "+customer+"?\\n\\nThe license key will stop working and its registered IP records will be deleted. Purchase requests and audit history will be preserved.\\n\\nThis cannot be undone."))return;
+   button.disabled=true;button.textContent="Deleting…";$("app-error").textContent="";
+   const result=await api("POST",{action:"delete-license",id:deleteLicense,confirm:true});
+   $("purchase-email-message").textContent="Deleted license "+(result.key_prefix||"")+"; its key is no longer valid.";
+   await render();return;
+  }
   if(hideLicense){const hidden=hiddenNext==="true";if(!confirm(hidden?"Hide this license from the main table? It will remain saved and can be shown again.":"Show this license in the main table again?"))return;await api("POST",{action:"hide-license",id:hideLicense,hidden});await render();return;}
   if(resend){
    if(!confirm("Resend the purchase email for this existing license? This will not create a new license or change its active/revoked status."))return;
