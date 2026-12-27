@@ -149,7 +149,13 @@ async function verifyServerAuthorization(
   // Let PostgreSQL compare inet values so equivalent IPv6 spellings normalize correctly.
   if (!ipRows?.length) fail("This server IP is not registered to the UF license.", 403);
 
-  return { token, tokenHash: await sha256(token), license, serverIp: actualIp };
+  const agentSecret = typeof body.token === "string" ? body.token.trim() : "";
+  if (!/^[a-f0-9]{64}$/i.test(agentSecret)) {
+    fail("The Remote Console server secret is missing or invalid.", 401);
+  }
+  // The JAR's stable random secret is separate from the 24-hour license JWT.
+  // Hashing this value allows the JWT to rotate without disconnecting the agent.
+  return { token, tokenHash: await sha256(agentSecret.toLowerCase()), license, serverIp: actualIp };
 }
 
 async function ownerFromRequest(req: Request, url: string, anonKey: string, db: DbClient) {
@@ -224,85 +230,133 @@ Deno.serve(async req => {
     if (!body || typeof body !== "object" || Array.isArray(body)) fail("A JSON request body is required.");
     const action = String(body.action || "");
 
-    // Server-agent operations authenticate with the Ed25519 token issued by uf-license.
-    if (["register", "connect", "heartbeat", "log", "append-log", "output", "poll", "poll_commands", "disconnect", "shutdown"].includes(action)) {
+    // The current server-friends JAR sends one combined sync request every two seconds.
+    // It carries the rotating signed UF license JWT in Authorization and its own stable
+    // random 32-byte secret in body.token.
+    if (["sync", "revoke", "offline"].includes(action)) {
+      if (body.v !== 1) fail("Unsupported Remote Console protocol version.", 400);
       const auth = await verifyServerAuthorization(req, db, body);
       const serverId = serverIdFrom(body);
+      const { data: existing, error: lookupError } = await db.from("uf_rc_servers")
+        .select("server_id,license_id,token_hash,revoked")
+        .eq("server_id", serverId)
+        .maybeSingle();
+      if (lookupError) throw lookupError;
+      if (existing && existing.license_id !== auth.license.id) {
+        fail("This server ID is already registered to another license.", 403);
+      }
 
-      if (["register", "connect", "heartbeat"].includes(action)) {
-        const { data: existing, error: lookupError } = await db
-          .from("uf_rc_servers")
-          .select("server_id,license_id,revoked")
-          .eq("server_id", serverId)
-          .maybeSingle();
-        if (lookupError) throw lookupError;
-        if (existing && existing.license_id !== auth.license.id) fail("This server ID is already registered to another license.", 409);
-        if (existing?.revoked) fail("Remote Console access was revoked by the UF owner. The owner must restore access before this server can reconnect.", 403);
+      if (action === "sync" && existing?.revoked) {
+        // The Java agent only switches itself OFF when a successful HTTP 200 response
+        // contains { revoked: true }. Do not return a 403 here.
+        return response(req, { ok: false, revoked: true, error: "Remote Console access was revoked by the UF owner." });
+      }
+      if (existing && existing.token_hash !== auth.tokenHash) {
+        fail("The Remote Console server secret does not match its registration.", 401);
+      }
 
-        const mc = String(body.mc ?? body.mc_version ?? body.minecraft_version ?? "").slice(0, 80);
-        const uf = String(body.uf ?? body.uf_version ?? body.version ?? "").slice(0, 80);
-        const row = {
+      if (!existing && action !== "sync") {
+        return response(req, { ok: true, online: false });
+      }
+
+      if (!existing && action === "sync") {
+        const mc = String(body.mc ?? "").slice(0, 80) || null;
+        const uf = String(body.uf ?? "").slice(0, 80) || null;
+        const { error } = await db.from("uf_rc_servers").insert({
           server_id: serverId,
           license_id: auth.license.id,
           token_hash: auth.tokenHash,
-          mc: mc || null,
-          uf: uf || null,
+          mc,
+          uf,
           online: true,
           last_seen: nowIso(),
-        };
-        if (existing) {
-          const { error } = await db.from("uf_rc_servers").update(row).eq("server_id", serverId);
-          if (error) throw error;
-        } else {
-          const { error } = await db.from("uf_rc_servers").insert(row);
-          if (error) throw error;
-        }
-        await audit(db, auth.license.id, "remote-console-connected", "server-agent", { server_id: serverId, server_ip: auth.serverIp });
-        return response(req, { ok: true, server_id: serverId, online: true });
+        });
+        if (error) throw error;
+        await audit(db, auth.license.id, "remote-console-connected", "server-agent", {
+          server_id: serverId,
+          server_ip: auth.serverIp,
+          mc,
+          uf,
+        });
+      } else if (action === "sync") {
+        const mc = String(body.mc ?? "").slice(0, 80) || null;
+        const uf = String(body.uf ?? "").slice(0, 80) || null;
+        const { error } = await db.from("uf_rc_servers").update({
+          mc,
+          uf,
+          online: true,
+          last_seen: nowIso(),
+        }).eq("server_id", serverId).eq("revoked", false);
+        if (error) throw error;
       }
 
-      const server = await getRegisteredServer(db, serverId, auth);
-      if (action === "disconnect" || action === "shutdown") {
+      // The JAR batches console output and command acknowledgements into each sync.
+      const ackIds = Array.isArray(body.acks)
+        ? body.acks.filter((value: unknown): value is string => isUuid(value)).slice(0, 200)
+        : [];
+      if (ackIds.length) {
+        const { error } = await db.from("uf_rc_commands")
+          .update({ done: true })
+          .eq("server_id", serverId)
+          .eq("done", false)
+          .in("id", ackIds);
+        if (error) throw error;
+      }
+
+      const inputLines = Array.isArray(body.lines)
+        ? body.lines.filter((value: unknown): value is string => typeof value === "string" && value.length > 0).slice(0, 200)
+        : [];
+      if (inputLines.length) {
+        const rows = inputLines.map((value: string) => ({
+          server_id: serverId,
+          text: value.slice(0, 2000),
+        }));
+        const { error } = await db.from("uf_rc_lines").insert(rows);
+        if (error) throw error;
+      }
+
+      if (action === "revoke") {
+        const { error } = await db.from("uf_rc_servers")
+          .update({ revoked: true, online: false, last_seen: nowIso() })
+          .eq("server_id", serverId);
+        if (error) throw error;
+        const { error: pendingError } = await db.from("uf_rc_commands")
+          .update({ done: true })
+          .eq("server_id", serverId)
+          .eq("done", false);
+        if (pendingError) throw pendingError;
+        await audit(db, auth.license.id, "remote-console-disabled-locally", "server-agent", {
+          server_id: serverId,
+          server_ip: auth.serverIp,
+        });
+        return response(req, { ok: true, online: false, revoked: true });
+      }
+
+      if (action === "offline") {
         const { error } = await db.from("uf_rc_servers")
           .update({ online: false, last_seen: nowIso() })
           .eq("server_id", serverId);
         if (error) throw error;
         return response(req, { ok: true, online: false });
       }
-      if (action === "heartbeat") {
-        await touchServer(db, serverId);
-        return response(req, { ok: true, online: true, checked_at: nowIso() });
-      }
-      if (["log", "append-log", "output"].includes(action)) {
-        const textValue = body.text ?? body.line ?? body.output;
-        if (typeof textValue !== "string" || !textValue.trim()) fail("Console output text is required.");
-        const line = textValue.slice(0, 8192);
-        const { error } = await db.from("uf_rc_lines").insert({ server_id: serverId, text: line });
-        if (error) throw error;
-        await touchServer(db, serverId);
-        return response(req, { ok: true });
-      }
-      if (["poll", "poll_commands"].includes(action)) {
-        const { data: commands, error } = await db.from("uf_rc_commands")
-          .select("id,command,sent_by,created_at,expires_at")
-          .eq("server_id", serverId)
-          .eq("done", false)
-          .gt("expires_at", nowIso())
-          .order("created_at", { ascending: true })
-          .limit(20);
-        if (error) throw error;
-        const ids = (commands || []).map(item => item.id);
-        if (ids.length) {
-          const { error: markError } = await db.from("uf_rc_commands")
-            .update({ done: true })
-            .in("id", ids)
-            .eq("server_id", serverId);
-          if (markError) throw markError;
-        }
-        await touchServer(db, serverId);
-        return response(req, { ok: true, commands: commands || [] });
-      }
-      return response(req, { error: "Unsupported server action." }, 400);
+
+      const { data: commands, error: commandError } = await db.from("uf_rc_commands")
+        .select("id,command,sent_by,expires_at")
+        .eq("server_id", serverId)
+        .eq("done", false)
+        .gt("expires_at", nowIso())
+        .order("created_at", { ascending: true })
+        .limit(200);
+      if (commandError) throw commandError;
+
+      // RemoteConsole.remote() expects the sender in "by" and expiry as Unix seconds.
+      const payload = (commands || []).map(item => ({
+        id: item.id,
+        command: item.command,
+        by: item.sent_by,
+        expires_at: Math.floor(new Date(item.expires_at).getTime() / 1000),
+      }));
+      return response(req, { ok: true, commands: payload });
     }
 
     // Dashboard operations authenticate with the existing private UF owner session.
@@ -419,29 +473,27 @@ Deno.serve(async req => {
       return response(req, { ok: true, command: inserted }, 201);
     }
 
-    if (action === "owner-revoke" || action === "owner-restore") {
+    if (action === "owner-revoke") {
       const serverId = serverIdFrom(body);
       const { data: server, error: serverError } = await db.from("uf_rc_servers")
         .select("server_id,license_id,revoked")
         .eq("server_id", serverId).maybeSingle();
       if (serverError) throw serverError;
       if (!server) fail("Server not found.", 404);
-      const revoke = action === "owner-revoke";
+      if (server.revoked) return response(req, { ok: true, revoked: true });
       const { error } = await db.from("uf_rc_servers").update({
-        revoked: revoke,
+        revoked: true,
         online: false,
         last_seen: nowIso(),
       }).eq("server_id", serverId);
       if (error) throw error;
-      if (revoke) {
-        const { error: pendingError } = await db.from("uf_rc_commands")
-          .update({ done: true }).eq("server_id", serverId).eq("done", false);
-        if (pendingError) throw pendingError;
-      }
-      await audit(db, server.license_id, revoke ? "remote-console-revoked" : "remote-console-restored", actor, {
+      const { error: pendingError } = await db.from("uf_rc_commands")
+        .update({ done: true }).eq("server_id", serverId).eq("done", false);
+      if (pendingError) throw pendingError;
+      await audit(db, server.license_id, "remote-console-revoked", actor, {
         server_id: serverId,
       });
-      return response(req, { ok: true, revoked: revoke });
+      return response(req, { ok: true, revoked: true });
     }
 
     return response(req, { error: "Unknown Remote Console action." }, 400);
