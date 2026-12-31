@@ -3,19 +3,19 @@
 A responsive static website for Universal Fabric, using original UF branding, copy, CSS and artwork.
 
 ## Pages
-- `index.html` — public landing page, features, current release status and FAQ
+- `index.html` — public landing page, features, Discord-only UF request instructions and FAQ
 - `download.html` — key-gated download portal for existing licence holders
 - `owner/` — private owner dashboard
 - `terms.html`, `privacy.html`, `refunds.html` — legal drafts; not final customer policies
 
 ## Current release status
-Commercial sales remain paused pending a tested stable release, compatibility verification and legal review. Purchase requests can be submitted and reviewed. The deployed Supabase services support existing licence verification and key-gated downloads, but this repository does not contain the Universal Fabric server-loader source.
+Commercial sales remain paused pending a tested stable release, compatibility verification and legal review. New customer requests are handled through the UF Discord server only; the public website has no order form or checkout. The deployed Supabase services support existing licence verification and key-gated downloads, but this repository does not contain the Universal Fabric server-loader source.
 
 The connected Supabase project currently has one published `1.0 beta` release for Minecraft `1.21.11`, named `server.jar`. A published beta is not a production/stable release. Do not advertise it as stable or accept payment for it without a complete loader, package, compatibility and release test.
 
 ## Current sales and fulfilment status
 - No payment processor or automatic checkout is connected. The owner supplies an HTTPS payment link manually; the website never charges customers or treats a payment report as proof of cleared funds.
-- The public purchase-request form is connected to a rate-limited Supabase Edge Function. The owner dashboard supports approve/decline, recording a customer payment report, and verified-payment issuance.
+- New customer requests are directed to the UF Discord server at https://discord.gg/MPnmqtekKv. The website does not collect customer order forms or payments. Legacy purchase-request records and owner-side review tools are retained.
 - The owner dashboard can manage existing licences and IPs, and it can fulfil a purchase request only after the customer reports payment, the owner independently verifies cleared funds, a published stable release exists, and one globally routable public IP is provided. Direct/manual key creation remains blocked.
 - The private download bucket and key-gated download endpoint are deployed. The endpoint checks active status, expiration and assigned release, then creates a private signed URL that expires after 90 seconds.
 - Do not create or send a licence until payment has been independently verified by the owner and the legal review is complete.
@@ -24,7 +24,7 @@ The connected Supabase project currently has one published `1.0 beta` release fo
 - Have a qualified attorney review Minecraft/Mojang distribution rights, included third-party components, the licence terms, privacy obligations, refunds, consumer rights and the commercial model.
 - Replace the Terms, Privacy Notice and Refund Policy drafts with approved final documents.
 - Add and verify the legal publisher identity and a monitored customer-support/privacy contact.
-- Complete the request-first workflow: customer request and intended use; owner approval or decline; owner-sent payment link; customer payment notification; owner verifies cleared payment; only then issue the licence and `server.jar`.
+- If commercial sales resume, handle the approval and payment workflow through the official Discord ticket system; independently verify cleared funds before issuing any licence or `server.jar`.
 - Connect and test the transactional email sender on a verified domain.
 - Verify the complete server-loader implementation: startup verification, Ed25519 signature validation, five-hour heartbeat, 24-hour offline authorization limit, shutdown check, single registered public IP and 48-hour owner-only IP-change cooldown.
 - Test a clean installation, upgrade, rollback/recovery, supported Fabric mods, supported Bukkit plugins and native UF modules against the actual release.
